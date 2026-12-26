@@ -7,6 +7,7 @@
   --gut:16px;--max:1080px;
 }
 *{box-sizing:border-box}
+main{overflow-x:clip}
 html{scroll-behavior:smooth;scroll-padding-top:72px}
 body{margin:0;background:var(--bg0);color:var(--text);font:400 17px/1.55 var(--label);-webkit-text-size-adjust:100%;
   background-image:linear-gradient(rgba(244,238,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(244,238,255,.035) 1px,transparent 1px),radial-gradient(1200px 700px at 80% -10%,#2a0f4a 0,transparent 60%);
@@ -34,6 +35,9 @@ h1::before,h2::before{content:"// ";color:var(--a)}
 .lead{max-width:34em;color:var(--dim);font-size:19px}
 .hero{margin-top:28px;padding:28px 22px 30px}
 .logo{display:block;width:112px;height:112px;margin-bottom:6px}
+.hero-shot{width:100%;height:auto;display:block;margin-top:22px;border:1px solid rgba(255,46,151,.3);animation:float 7s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-8px)}}
+@media (prefers-reduced-motion:reduce){.hero-shot{animation:none}}
 .cta{display:flex;flex-wrap:wrap;gap:12px;margin:22px 0 10px}
 .btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:10px 22px;border:2px solid var(--a);color:var(--text);text-decoration:none;font:700 17px var(--head);letter-spacing:.08em;
   clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);background:transparent}
@@ -72,25 +76,13 @@ summary::after{content:"+";position:absolute;right:0;top:10px;color:var(--a);fon
 details[open] summary::after{content:"−"}
 details p{margin:0 0 14px;color:var(--dim)}
 footer{position:relative;z-index:2;max-width:var(--max);margin:30px auto 0;padding:24px var(--gut) 60px;border-top:1px solid rgba(255,46,151,.3);color:var(--dim);font:400 15px/1.6 var(--mono)}
-/* the 3D stage: a sticky strip on phones, a fixed panel on wide screens */
-.stage{position:sticky;top:53px;z-index:30;height:34vh;min-height:200px;max-height:300px;pointer-events:none;background:linear-gradient(180deg,#07040D 0,#07040D 88%,rgba(7,4,13,0))}
-.stage canvas,.stage .still{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.stage-ui{position:absolute;left:0;right:0;bottom:2px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px;padding:0 var(--gut);pointer-events:none}
-.toggle{display:flex;gap:6px;pointer-events:auto}
-.toggle button{font:600 15px var(--label);letter-spacing:.05em;padding:6px 10px;min-height:36px;background:rgba(18,10,33,.9);color:var(--dim);border:1px solid rgba(168,85,247,.6);cursor:pointer}
-.toggle button[aria-pressed="true"]{background:var(--a);color:#07040D;border-color:var(--a)}
-.glow-note{margin:0;font:400 14px var(--mono);color:var(--a);text-align:right}
 @media (min-width:900px){
+  .hero{display:grid;grid-template-columns:1fr 1.1fr;gap:28px;align-items:center}
+  .hero-shot{margin-top:0}
   .feature{grid-template-columns:1fr 1fr;padding:22px}
   .feature:nth-of-type(even) .ftext{order:2}
   .guides{grid-template-columns:1fr 1fr}
-  .stage{position:fixed;top:64px;right:0;bottom:auto;width:min(44vw,640px);height:min(62vh,560px);max-height:none;background:none}
-  main{margin-left:max(var(--gut),calc((100vw - var(--max))/2 - 160px));margin-right:min(44vw,640px);max-width:none}
-  .hero,.block{max-width:660px}
-  .feature{max-width:none}
-  footer{margin-right:min(44vw,640px)}
 }
-@media (min-width:1400px){main{margin-left:60px}}
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   .frame,.frame::before,.frame::after{transition:none}
@@ -101,4 +93,4 @@ footer{position:relative;z-index:2;max-width:var(--max);margin:30px auto 0;paddi
 @keyframes blink{50%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.caret::after{animation:none}}
 
-@media (max-width:520px){.brand span{display:none}.top nav{gap:2px 12px}.top nav a.gh{display:none}.top nav a{font-size:15px}.stage{top:49px}}
+@media (max-width:520px){.brand span{display:none}.top nav{gap:2px 12px}.top nav a.gh{display:none}.top nav a{font-size:15px}}
