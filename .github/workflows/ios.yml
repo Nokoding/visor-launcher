@@ -1,0 +1,74 @@
+name: Visor Link for iOS
+
+# Builds the iPhone and iPad app in link-ios/ as an unsigned .ipa and, if asked, takes pictures of it in Apple's simulator.
+# Started by hand only. It releases nothing: the .ipa and the pictures are artifacts of the run.
+# xcode-27 is one of GitHub's standard macOS runners, which are free for public repositories:
+# https://docs.github.com/en/actions/reference/runners/github-hosted-runners
+# The labels that end in -large or -xlarge are not free. Do not use them here.
+on:
+  workflow_dispatch:
+    inputs:
+      screenshots:
+        description: Pictures (about 10 minutes per device for all of them)
+        type: choice
+        options: [none, iphone, ipad, both]
+        default: none
+      shots:
+        description: Which screens, as in link-ios/tools/screenshots.sh, for example "tv tv:play packs". Empty takes all.
+        default: ''
+      ref:
+        description: Branch, tag or commit to build. Empty takes the branch chosen above.
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ inputs.ref || github.ref }}
+
+defaults:
+  run:
+    working-directory: link-ios
+
+jobs:
+  app:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Tests
+        run: swift test --package-path VisorCore
+      - name: Build for devices, unsigned
+        run: |
+          xcodebuild -version
+          xcodebuild -project VisorLink.xcodeproj -scheme VisorLink -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > device.log 2>&1 || { grep -nE "error|BUILD|Stack dump|^[0-9]+\.|Assertion" device.log | head -60; tail -60 device.log; exit 1; }
+          grep -E "warning: |BUILD" device.log | sort -u
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/VisorLink.app out/Payload/
+          (cd out && zip -qry VisorLink.ipa Payload && rm -r Payload)
+          shasum -a 256 out/VisorLink.ipa
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ipa
+          path: link-ios/out/VisorLink.ipa
+          if-no-files-found: error
+      - name: The permissions and the version are the ones in apps.json
+        run: python3 tools/source.py --check out/VisorLink.ipa
+      - name: Screenshots
+        if: inputs.screenshots != 'none'
+        env:
+          DEVICES: ${{ inputs.screenshots }}
+          SHOTS: ${{ inputs.shots }}
+        run: |
+          xcodebuild -project VisorLink.xcodeproj -scheme VisorLink -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > simulator.log 2>&1 || { grep -n "error" simulator.log | head -40; exit 1; }
+          bash tools/screenshots.sh build/Build/Products/Debug-iphonesimulator/VisorLink.app shots "$DEVICES"
+      - uses: actions/upload-artifact@v6
+        if: always() && inputs.screenshots != 'none'
+        with:
+          name: screenshots
+          path: link-ios/shots
