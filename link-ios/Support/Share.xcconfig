@@ -1,0 +1,24 @@
+// Everything about the share extension. Its name has to start with the app's, the signers rename both.
+#include "Version.xcconfig"
+
+PRODUCT_BUNDLE_IDENTIFIER = com.nokoding.visorlink.share
+PRODUCT_NAME = VisorShare
+IPHONEOS_DEPLOYMENT_TARGET = 26.0
+TARGETED_DEVICE_FAMILY = 1,2
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+SWIFT_VERSION = 6.0
+SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor
+SWIFT_APPROACHABLE_CONCURRENCY = YES
+CODE_SIGN_STYLE = Automatic
+LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks @executable_path/../../Frameworks
+SKIP_INSTALL = YES
+// it opens the app for a video, with a call Apple does not promise for extensions
+APPLICATION_EXTENSION_API_ONLY = NO
+
+GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_FILE = Support/Share-Info.plist
+INFOPLIST_KEY_CFBundleDisplayName = Play on TV
+
+ENABLE_PREVIEWS = NO
+ALWAYS_SEARCH_USER_PATHS = NO
+EXCLUDED_ARCHS[sdk=iphonesimulator*] = x86_64

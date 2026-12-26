@@ -1,0 +1,41 @@
+{
+  "name": "Visor Link",
+  "identifier": "com.nokoding.visorlink.source",
+  "sourceURL": "https://raw.githubusercontent.com/Nokoding/visor-launcher/main/link-ios/apps.json",
+  "subtitle": "Visor Link for iPhone and iPad.",
+  "description": "Updates of Visor Link, the companion app of Visor Launcher for Android TV and Google TV.",
+  "iconURL": "https://raw.githubusercontent.com/Nokoding/visor-launcher/main/link-ios/VisorLink/Assets.xcassets/AppIcon.appiconset/icon.png",
+  "website": "https://github.com/Nokoding/visor-launcher",
+  "tintColor": "D3166F",
+  "apps": [
+    {
+      "name": "Visor Link",
+      "bundleIdentifier": "com.nokoding.visorlink",
+      "developerName": "Nokoding",
+      "subtitle": "The companion of the Visor Launcher on your TV.",
+      "localizedDescription": "Visor Link belongs to Visor Launcher on an Android TV or Google TV box. It pairs with the TV on your own Wi-Fi and is its mouse and keyboard, plays your videos and links on it, sends packs of sounds, icons and wallpaper, and helps with the setup. It does nothing without Visor on a TV.\n\nIt has a share extension, Play on TV, which puts the TV in the share sheet of other apps. When SideStore or AltStore asks about app extensions, keep it if you want that. It uses one more of your App IDs. Without it the app works too.\n\nWith a free Apple ID the app runs for 7 days, then it has to be refreshed.",
+      "iconURL": "https://raw.githubusercontent.com/Nokoding/visor-launcher/main/link-ios/VisorLink/Assets.xcassets/AppIcon.appiconset/icon.png",
+      "tintColor": "D3166F",
+      "category": "utilities",
+      "versions": [
+        {
+          "version": "1.17",
+          "date": "2026-12-26T00:00:00Z",
+          "localizedDescription": "The first public version of Visor Link for iPhone and iPad.\n\n- Mouse and keyboard for your TV: trackpad, arrows, gyro and typing.\n- Play on TV: a video from Photos or Files, a link, or a video that the built-in browser finds on a web page.\n- Play on TV in the share sheet of other apps.\n- Packs: make a set of sounds, icons, wallpaper and theme and send it to the TV.\n- A guide that puts this device's notifications on the TV over Bluetooth.\n- Spotify on the TV, with a Client ID of your own.\n- Visor Setup, checks, a picture of the TV, and an ADB terminal.\n\nIt needs Visor 2.67 on the TV and iOS or iPadOS 26. It was tried on one iPad Air with one TV box. The browser and the share sheet are new and have not run on a real device yet.",
+          "downloadURL": "https://github.com/Nokoding/visor-launcher/releases/download/v2.67/visor-link-v1.17.ipa",
+          "size": 0,
+          "minOSVersion": "26.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSPhotoLibraryAddUsageDescription": "Save Image puts a picture of your TV or of a web page in your photos.",
+          "NSMotionUsageDescription": "Hold for Gyro moves the pointer on your TV when you turn this device.",
+          "NSLocalNetworkUsageDescription": "Visor Link finds your TV on your Wi-Fi and talks to it there."
+        }
+      }
+    }
+  ],
+  "news": []
+}

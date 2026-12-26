@@ -1,0 +1,8 @@
+build/
+out/
+shots/
+.build/
+.DS_Store
+xcuserdata/
+*.ipa
+*.log
