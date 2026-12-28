@@ -18,7 +18,8 @@
 <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <link rel="preload" href="fonts/orbitron-bold.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="site.css?v=4">
+<link rel="stylesheet" href="site.css?v=5">
+<script src="theme.js?v=1"></script>
 <script>document.documentElement.classList.add('js');(function(){var m={'#install':'install.html','#get':'install.html','#faq':'help.html#faq','#safety':'help.html#safety'}[location.hash];if(m)location.replace(m)})()</script>
 </head>
 <body>
@@ -84,9 +85,9 @@
     </div>
   </div>
   <dl class="wrap trio">
-    <div><dt>Control center</dt><dd>Volume, brightness, sleep, screenshot, Wi-Fi, Bluetooth and a task manager, one button away. It needs one setting that you switch on once with adb.</dd></div>
+    <div><dt>Control center</dt><dd>Volume, brightness, sleep, screenshot, Wi-Fi, Bluetooth and a task manager, one button away.</dd></div>
     <div><dt>Performance mode</dt><dd>When a game starts, Visor closes background apps and shows the free memory before and after. EXIT GAME goes home and closes it. The gain can be small.</dd></div>
-    <div><dt>Game profiles</dt><dd>Lower the picture size for one heavy game and get it back after. Some boxes refuse, and then a helper script does it over adb.</dd></div>
+    <div><dt>Game profiles</dt><dd>Lower the picture size for one heavy game and get it back after. Not every box allows it.</dd></div>
   </dl>
 </section>
 
@@ -135,12 +136,13 @@
     <p class="sub">Six themes are built in, and the editor makes a seventh. Wallpapers can be still, layered or animated. Sound and icon packs are plain files you can share.</p>
   </div>
   <div class="theme-stage" data-anim>
-    <div class="tv lock big"><div class="screen" id="themes"><svg class="layer on" viewBox="0 0 640 360" style="--t-a:#FF2E97;--t-b:#A855F7;--t-bg0:#07040D;--t-bg1:#170A2C;--t-panel:#120A21;--t-text:#F4EEFF;--t-dim:#A99DC6" aria-hidden="true"><use href="#mini"/></svg><svg class="layer" viewBox="0 0 640 360" style="--t-a:#22E4FF;--t-b:#4C6FFF;--t-bg0:#03070D;--t-bg1:#0A1730;--t-panel:#0A1424;--t-text:#EAF6FF;--t-dim:#95ABC4" aria-hidden="true"><use href="#mini"/></svg><svg class="layer" viewBox="0 0 640 360" style="--t-a:#B8FF3D;--t-b:#18D982;--t-bg0:#040904;--t-bg1:#0C1C10;--t-panel:#0B160E;--t-text:#F0FFE8;--t-dim:#9FBA9C" aria-hidden="true"><use href="#mini"/></svg><svg class="layer" viewBox="0 0 640 360" style="--t-a:#FF7A1A;--t-b:#FF2D55;--t-bg0:#0B0504;--t-bg1:#200C08;--t-panel:#190B08;--t-text:#FFF1EA;--t-dim:#C6A398" aria-hidden="true"><use href="#mini"/></svg><svg class="layer" viewBox="0 0 640 360" style="--t-a:#FFC93D;--t-b:#2CE6C4;--t-bg0:#080704;--t-bg1:#1B170A;--t-panel:#16130A;--t-text:#FFF8E6;--t-dim:#BFB291" aria-hidden="true"><use href="#mini"/></svg><svg class="layer" viewBox="0 0 640 360" style="--t-a:#EDEDF7;--t-b:#8C93B0;--t-bg0:#060608;--t-bg1:#15161D;--t-panel:#111218;--t-text:#F7F7FB;--t-dim:#9C9FAF" aria-hidden="true"><use href="#mini"/></svg></div></div>
+    <div class="tv lock big"><div class="screen" id="themes"><svg class="layer on" viewBox="0 0 640 360" style="--t-a:#FF2E97;--t-b:#A855F7;--t-bg0:#07040D;--t-bg1:#170A2C;--t-panel:#120A21;--t-text:#F4EEFF;--t-dim:#A99DC6" aria-hidden="true"><use href="#mini"/></svg><svg class="layer" viewBox="0 0 640 360" style="--t-a:#22E4FF;--t-b:#4C6FFF;--t-bg0:#03070D;--t-bg1:#0A1730;--t-panel:#0A1424;--t-text:#EAF6FF;--t-dim:#95ABC4" aria-hidden="true"><use href="#mini"/></svg><svg class="layer" viewBox="0 0 640 360" style="--t-a:#B8FF3D;--t-b:#18D982;--t-bg0:#040904;--t-bg1:#0C1C10;--t-panel:#0B160E;--t-text:#F0FFE8;--t-dim:#9FBA9C" aria-hidden="true"><use href="#mini"/></svg><svg class="layer" viewBox="0 0 640 360" style="--t-a:#FF7A1A;--t-b:#FF2D55;--t-bg0:#0B0504;--t-bg1:#200C08;--t-panel:#190B08;--t-text:#FFF1EA;--t-dim:#C6A398" aria-hidden="true"><use href="#mini"/></svg><svg class="layer" viewBox="0 0 640 360" style="--t-a:#FFC93D;--t-b:#2CE6C4;--t-bg0:#080704;--t-bg1:#1B170A;--t-panel:#16130A;--t-text:#FFF8E6;--t-dim:#BFB291" aria-hidden="true"><use href="#mini"/></svg><svg class="layer" viewBox="0 0 640 360" style="--t-a:#EDEDF7;--t-b:#8C93B0;--t-bg0:#060608;--t-bg1:#15161D;--t-panel:#111218;--t-text:#F7F7FB;--t-dim:#9C9FAF" aria-hidden="true"><use href="#mini"/></svg><svg class="layer" id="own" viewBox="0 0 640 360" aria-hidden="true"><use href="#mini"/></svg></div></div>
     <div class="swatches" role="group" aria-label="Preview a theme"><button type="button" class="sw" aria-pressed="true" style="--c:#FF2E97;--c2:#A855F7">Synthwave</button><button type="button" class="sw" aria-pressed="false" style="--c:#22E4FF;--c2:#4C6FFF">Glacier</button><button type="button" class="sw" aria-pressed="false" style="--c:#B8FF3D;--c2:#18D982">Toxic</button><button type="button" class="sw" aria-pressed="false" style="--c:#FF7A1A;--c2:#FF2D55">Ember</button><button type="button" class="sw" aria-pressed="false" style="--c:#FFC93D;--c2:#2CE6C4">Solar</button><button type="button" class="sw" aria-pressed="false" style="--c:#EDEDF7;--c2:#8C93B0">Ghost</button></div>
+    <div class="mix" role="group" aria-label="Mix your own"><strong>Or mix your own</strong><label>Main <input type="color" id="mix-a" value="#ff2e97"></label><label>Second <input type="color" id="mix-b" value="#a855f7"></label></div>
   </div>
   <figure class="editor">
     <div class="tv "><div class="screen"><img src="img/tv-theme-editor.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The theme editor with color sliders and a readability check"></div></div>
-    <figcaption><strong>Theme editor.</strong> Mix five colors with sliders. It warns you when text gets hard to read.</figcaption>
+    <figcaption><strong>Not feeling these six?</strong> The theme editor on the TV has sliders for five colors: both accents, the background, the panels and the text. It warns you when text gets hard to read, and you can save your theme.</figcaption>
   </figure>
 </section>
 
@@ -207,6 +209,6 @@
   <p class="wrap">Code under GPL-3.0. Docs and images CC BY 4.0. Fonts under the SIL Open Font License.</p>
   <p class="wrap">Visor is not affiliated with or endorsed by Apple, Google, Microsoft, Sony, Spotify, Twitch or Valve. Product names belong to their owners and are used as plain text only. Visor is not related to the Steam Deck.</p>
 </footer>
-<script src="site.js" defer></script>
+<script src="site.js?v=2" defer></script>
 </body>
 </html>

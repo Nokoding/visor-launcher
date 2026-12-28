@@ -67,8 +67,26 @@ function show(n) {
   layers.forEach((l, i) => l.classList.toggle('on', i === n));
   sws.forEach((b, i) => b.setAttribute('aria-pressed', String(i === n)));
 }
-sws.forEach((b, i) => b.addEventListener('click', () => { picked = true; show(i); }));
-setInterval(() => { if (!picked && running($('.theme-stage'))) show((theme + 1) % layers.length); }, 2200);
+// picking one also colours the whole site, see theme.js
+const vt = window.visorTheme, own = $('#own'), mixA = $('#mix-a'), mixB = $('#mix-b');
+const NAMES = ['a', 'b', 'bg0', 'bg1', 'panel', 'text', 'dim'];
+const colours = l => NAMES.map(k => l.style.getPropertyValue('--t-' + k).trim());
+const paint = c => NAMES.forEach((k, i) => own.style.setProperty('--t-' + k, c[i]));
+const last = layers.length - 1;
+paint(vt.own(mixA.value, mixB.value));
+sws.forEach((b, i) => b.addEventListener('click', () => {
+  picked = true; show(i);
+  const c = colours(layers[i]); vt.set(b.textContent, c); mixA.value = c[0]; mixB.value = c[1];
+}));
+const mixed = () => { picked = true; const c = vt.own(mixA.value, mixB.value); paint(c); show(last); vt.set('own', c); };
+mixA.addEventListener('input', mixed); mixB.addEventListener('input', mixed);
+if (vt.saved) {
+  picked = true; mixA.value = vt.saved.c[0]; mixB.value = vt.saved.c[1];
+  const i = sws.findIndex(b => b.textContent === vt.saved.n);
+  if (i < 0) paint(vt.saved.c);
+  show(i < 0 ? last : i);
+}
+setInterval(() => { if (!picked && running($('.theme-stage'))) show((theme + 1) % sws.length); }, 2200);
 
 // the control center opens over the game as the page scrolls
 const track = $('.track'), pin = $('.pin'), cc = $('.cc'), press = $('.press');
