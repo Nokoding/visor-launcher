@@ -57,7 +57,7 @@ def shell(file, title, desc, body, nav):
 <meta property="og:image" content="https://nokoding.github.io/visor-launcher/img/og.png">
 <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
-<link rel="stylesheet" href="site.css?v=5">
+<link rel="stylesheet" href="site.css?v=6">
 <script src="theme.js?v=1"></script>
 </head>
 <body class="doc">
@@ -143,13 +143,6 @@ pick = f'''<div class="wrap pick">
     <a class="card" href="install-android.html"><strong>Android</strong><span>Android 9 or newer</span><em>Open the guide</em></a>
     <a class="card" href="install-iphone.html"><strong>iPhone and iPad</strong><span>iOS or iPadOS 26 or newer, sideloaded</span><em>Open the guide</em></a>
   </div>
-  <h2>Just the files</h2>
-  <ul class="files">
-    <li><a class="dl" data-file="tv" href="{REL}visor-launcher-v{V}.apk">Visor {V} for the TV (APK)</a> <span data-size="tv"></span></li>
-    <li><a class="dl" data-file="apk" href="{REL}visor-link-v{L}.apk">Visor Link {L} for Android (APK)</a> <span data-size="apk"></span></li>
-    <li><a class="dl" data-file="ipa" href="{REL}visor-link-v{L}.ipa">Visor Link {L} for iPhone and iPad (IPA)</a> <span data-size="ipa"></span></li>
-    <li><a href="{REL}SHA256SUMS.txt">Checksums</a>, <a href="{GH}/releases">all releases</a></li>
-  </ul>
 </div>'''
 open(os.path.join(ROOT, 'site/install.html'), 'w', encoding='utf-8').write(shell('install.html', 'Install', 'Pick your device: Visor for the TV, Visor Link for Android, iPhone and iPad.', pick, 'install'))
 

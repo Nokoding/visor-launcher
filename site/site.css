@@ -256,9 +256,7 @@ footer a{display:inline-block;padding:6px 14px 6px 0}
 .card em{font:400 15px var(--mono);color:var(--link);margin-top:8px}
 .card em::after{content:" →"}
 .card:hover{border-color:var(--a);color:var(--text)}
-.files,.docs aside ul,.jump{list-style:none;padding:0;margin:0}
-.files li{padding:10px 0;border-top:1px solid var(--line)}
-.files span{color:var(--dim);font:400 14px var(--mono);margin-left:6px}
+.docs aside ul,.jump{list-style:none;padding:0;margin:0}
 .docs{display:grid;grid-template-columns:minmax(0,1fr);gap:26px;padding-block:28px 80px}
 .docs article{min-width:0;max-width:760px}
 .docs aside{display:none}
@@ -302,3 +300,4 @@ th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-a
 .mix strong{color:var(--text);flex-basis:100%;text-align:center}
 body,.top,.btn,.card,.sw{transition:background-color .3s,color .3s,border-color .3s}
 @media (prefers-reduced-motion:reduce){body,.top,.btn,.card,.sw{transition:none}}
+.star svg{vertical-align:-3px;margin-right:9px;color:var(--a)}
