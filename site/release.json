@@ -1,7 +1,19 @@
 {
-  "version": "2.19-beta",
-  "tag": "v2.19-beta",
-  "size_kb": 869,
-  "url": "https://github.com/Nokoding/visor-launcher/releases",
-  "note": "The size is of a build made from this tree. The release page shows the exact file and its SHA-256."
+  "version": "2.67",
+  "tag": "v2.67",
+  "link_version": "1.17",
+  "files": {
+    "tv": {
+      "size_kb": 3750,
+      "url": "https://github.com/Nokoding/visor-launcher/releases/download/v2.67/visor-launcher-v2.67.apk"
+    },
+    "apk": {
+      "size_kb": 514,
+      "url": "https://github.com/Nokoding/visor-launcher/releases/download/v2.67/visor-link-v1.17.apk"
+    },
+    "ipa": {
+      "size_kb": 24630,
+      "url": "https://github.com/Nokoding/visor-launcher/releases/download/v2.67/visor-link-v1.17.ipa"
+    }
+  }
 }

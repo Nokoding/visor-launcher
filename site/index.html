@@ -4,173 +4,293 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Visor Launcher: The Android launcher for gamers</title>
-<meta name="description" content="Visor Launcher is a public beta home screen for Android TV and Google TV with a PS style menu over your games, performance mode, game profiles, stick volume and a gamepad test. No internet permission.">
+<meta name="description" content="A home screen for Android TV and Google TV made for controllers, with a control center over your game, and Visor Link for Android, iPhone and iPad.">
 <meta name="theme-color" content="#07040D">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://nokoding.github.io/visor-launcher/">
 <meta property="og:title" content="Visor Launcher: The Android launcher for gamers">
-<meta property="og:description" content="A public beta launcher for Android TV and Google TV, made for controllers. No internet permission.">
+<meta property="og:description" content="A home screen for your TV made for controllers, and Visor Link for your phone or iPad.">
 <meta property="og:image" content="https://nokoding.github.io/visor-launcher/img/og.png">
-<meta property="og:image:alt" content="Visor Launcher logo and tagline">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Visor Launcher logo and tagline beside the TV home screen">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="preload" href="fonts/orbitron-bold.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="site.css">
+<script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
 <header class="top">
-  <a class="brand" href="#top" aria-label="Visor Launcher, top of the page"><img src="img/favicon.svg" width="36" height="36" alt=""><span>VISOR</span></a>
+  <a class="brand" href="#top" aria-label="Visor Launcher, top of the page"><img src="img/favicon.svg" width="34" height="34" alt=""><span>VISOR</span></a>
   <nav aria-label="Sections">
-    <a href="#features">Features</a>
+    <a href="#features">TV</a>
+    <a href="#link">Visor Link</a>
     <a href="#install">Install</a>
-    <a href="#safety">Safety</a>
     <a href="#faq">FAQ</a>
     <a class="gh" href="https://github.com/Nokoding/visor-launcher">GitHub</a>
   </nav>
 </header>
-
+<svg class="sr" aria-hidden="true" focusable="false"><symbol id="mini" viewBox="0 0 640 360">
+<rect width="640" height="360" style="fill:var(--t-bg0)"/><rect y="140" width="640" height="220" style="fill:var(--t-bg1)" opacity=".75"/>
+<g style="fill:var(--t-b)" opacity=".22"><path d="M0 262v-92h26v-18h24v58h40v-80h30v-14h8v14h17v100h35v-60h60v90h170v-70h18v-22h6v22h16v30h60v-60h45v40h45v-24h40v86z"/></g>
+<g style="fill:var(--t-a)" opacity=".5"><path d="M62 222h6v5h-6zM100 160h6v5h-6zM116 160h6v5h-6zM100 178h6v5h-6zM192 196h6v5h-6zM210 214h6v5h-6zM478 184h6v5h-6zM494 202h6v5h-6zM566 196h6v5h-6zM602 222h6v5h-6z"/></g>
+<path d="M0 262h640M320 262 40 360M320 262 180 360M320 262v98M320 262 460 360M320 262 600 360M0 282h640M0 312h640" fill="none" style="stroke:var(--t-b)" opacity=".25"/>
+<g style="fill:var(--t-panel);stroke:var(--t-b)" opacity=".96"><path d="M32 18h584v28l-8 8H24V26z"/></g>
+<text x="40" y="42" font-family="Orbitron,sans-serif" font-size="16" style="fill:var(--t-a)">/ VISOR</text><text x="160" y="41" font-family="ShareTech,monospace" font-size="13" style="fill:var(--t-dim)">RAM 612 MB FREE // WI-FI</text><text x="556" y="42" font-family="ShareTech,monospace" font-size="17" style="fill:var(--t-text)">9:41</text>
+<g style="fill:var(--t-panel);stroke:var(--t-b)" stroke-width="2"><path d="M38 126h84v68l-8 8H30V134z"/><path d="M142 116h102v88l-8 8H134V124z"/><path d="M404 116h102v88l-8 8H396V124z"/><path d="M526 126h84v68l-8 8H518V134z"/></g>
+<g fill="none" style="stroke:var(--t-b)" stroke-width="4" stroke-linejoin="round"><path d="M58 152h36v24H58zM68 176v8M84 176v8"/><path d="M189 140l8 18 18 6-18 6-8 18-8-18-18-6 18-6z"/><path d="M429 150q11-10 22 0t22 0M429 166q11-10 22 0t22 0M429 182q11-10 22 0t22 0"/><path d="M542 178l18-26 12 16 8-8 12 18z"/></g>
+<g style="fill:var(--t-panel);stroke:var(--t-a)" stroke-width="3"><path d="M260 94h128v132l-8 8H252V102z"/></g>
+<path d="M298 138v52l44-26z" style="fill:var(--t-a)"/>
+<path d="M240 110v-28h28M400 218v28h-28" fill="none" style="stroke:var(--t-a)" stroke-width="5"/>
+<text x="320" y="272" text-anchor="middle" font-family="Orbitron,sans-serif" font-size="22" style="fill:var(--t-text)">STREAMBOX</text>
+<text x="320" y="294" text-anchor="middle" font-family="ShareTech,monospace" font-size="13" style="fill:var(--t-dim)">04 / 12 // HOLD OK FOR OPTIONS</text>
+<g style="fill:var(--t-panel);stroke:var(--t-b)"><path d="M116 312h92v24l-8 8H108V320z"/><path d="M224 312h92v24l-8 8H216V320z"/><path d="M332 312h92v24l-8 8H324V320z"/><path d="M440 312h92v24l-8 8H432V320z"/></g>
+<g font-family="ShareTech,monospace" font-size="13" text-anchor="middle" style="fill:var(--t-text)"><text x="158" y="333">SETTINGS</text><text x="266" y="333">ADD APP</text><text x="374" y="333">MUSIC</text><text x="482" y="333">VIDEO</text></g></symbol></svg>
 <main id="main">
-<section class="hero frame" id="top" aria-labelledby="h-title">
-  <div class="hero-text">
-  <img class="logo" src="img/favicon.svg" width="112" height="112" alt="Visor Launcher logo: a visor slit inside lock-on corner brackets">
-  <p class="eyebrow">// PUBLIC BETA</p>
-  <h1 id="h-title" data-type>Visor Launcher</h1>
-  <p class="tagline">The Android launcher for gamers</p>
-  <p class="lead">A home screen for Android TV and Google TV with a PS style menu that opens over your game. No internet permission.</p>
-  <p class="cta">
-    <a class="btn primary" id="dl" href="https://github.com/Nokoding/visor-launcher/releases">DOWNLOAD BETA <span id="dl-meta" class="meta"></span></a>
-    <a class="btn" href="https://github.com/Nokoding/visor-launcher/blob/main/docs/guide-laptop.md">Read the guide</a>
-  </p>
-  <p class="small">The beta is a pre-release. On the releases page open the newest entry marked "Pre-release". Check the SHA-256 in its notes before you install.</p>
+
+<section class="hero wrap" id="top" aria-labelledby="h-title">
+  <div class="hero-copy">
+    <h1 id="h-title" data-type>Visor Launcher</h1>
+    <p class="tagline">The Android launcher for gamers</p>
+    <p class="lead">A home screen for Android TV and Google TV that you drive with a controller. Press the PS button and your menu opens over the game.</p>
+    <p class="cta">
+      <a class="btn primary dl" data-file="tv" href="https://github.com/Nokoding/visor-launcher/releases/download/v2.67/visor-launcher-v2.67.apk">Download v2.67</a>
+      <a class="btn" href="#link">Get Visor Link</a>
+    </p>
+    <p class="small"><span data-meta="tv">APK for your TV, about 3.7 MB.</span> <a href="#install">How to install it</a></p>
   </div>
-  <img class="hero-shot" src="img/wheel.webp" width="800" height="450" alt="The Visor home screen as a wheel of example apps with a focused tile and a dock">
+  <div class="hero-tv" data-anim>
+    <div class="tv lock"><div class="screen" id="wheel">
+      <img class="on" src="img/tv-home-wheel.webp" decoding="async" width="1600" height="900" alt="The Visor home screen: a wheel of apps with a dock below">
+      <img src="img/tv-home-wheel-2.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The same wheel moved on by one app">
+      <img src="img/tv-home-wheel-3.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The same wheel moved on by two apps">
+    </div></div>
+    <p class="caption">The pictures on this page are drawings of the app screens with example apps, not photos of a TV.</p>
+  </div>
 </section>
 
-<section id="features" class="block" aria-labelledby="h-features">
-  <h2 id="h-features" data-type>Built around the controller</h2>
-  <p class="sub">Made for a gamepad, and the remote works for browsing. These are rendered previews, not photos of a TV.</p>
-
-  <article class="feature frame">
-    <div class="ftext">
-      <h3 data-type>The control center over your game</h3>
-      <p>Press the PS button during a game and a menu opens over it: volume, media keys, screenshot and a task manager. The game keeps running underneath. It needs one optional setting that you switch on once with adb.</p>
+<section id="features" class="band over" aria-labelledby="h-over">
+  <div class="wrap intro">
+    <h2 id="h-over" data-type>Your menu, over your game</h2>
+    <p class="sub">The control center opens on top of whatever is running. The game stays underneath.</p>
+  </div>
+  <div class="track">
+    <div class="pin wrap">
+      <div class="tv lock big"><div class="screen"><img class="game" src="img/game.webp" width="1600" height="900" alt="A drawn space game"><img class="cc" src="img/tv-control-center.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The control center open over a game, with volume, brightness and tiles"></div></div>
+      <p class="press" aria-hidden="true"><kbd>PS</kbd> <span>scroll to press it</span></p>
     </div>
-    <img src="img/cc-quick.webp" loading="lazy" width="800" height="450" alt="The Visor control center with a volume bar and tiles for mute, play pause, next, previous, screenshot, sleep, home and back">
-  </article>
-
-  <article class="feature frame">
-    <div class="ftext">
-      <h3 data-type>Performance mode and EXIT GAME</h3>
-      <p>When a game starts, Visor can close the background processes of other apps, and it shows the free memory before and after so you can judge it. EXIT GAME goes home and closes the game. Android keeps some apps alive, so the gain can be small.</p>
-    </div>
-    <img src="img/cc-apps.webp" loading="lazy" width="800" height="450" alt="The control center APPS page listing running apps with a close option">
-  </article>
-
-  <article class="feature frame">
-    <div class="ftext">
-      <h3 data-type>Game profiles</h3>
-      <p>Lower the display scale for one game and give it its own performance mode and volume. If the box refuses the in-app method, a phone helper script does it with adb.</p>
-    </div>
-    <img src="img/game-profile.webp" loading="lazy" width="800" height="450" alt="A game profile screen showing scale, method, auto restore and launch options for an example game">
-  </article>
-
-  <article class="feature frame">
-    <div class="ftext">
-      <h3 data-type>Stick volume</h3>
-      <p>Hold a key and spin the right stick to change the volume, like a click wheel. It also works with a finger on the DualSense touchpad. The speed is a setting.</p>
-    </div>
-    <img src="img/ps-overlay.webp" loading="lazy" width="800" height="450" alt="The Visor quick menu open over a racing game with a volume row">
-  </article>
-
-  <article class="feature frame">
-    <div class="ftext">
-      <h3 data-type>The gamepad test</h3>
-      <p>Check every button, stick and trigger, with a checklist, a skip for buttons the box never reports, a rumble check and a small report. Hold the circle button to leave.</p>
-    </div>
-    <img src="img/gamepad-test.webp" loading="lazy" width="800" height="450" alt="The gamepad test screen with a controller drawing, a 11 of 16 button count and trigger bars">
-  </article>
-
-  <article class="feature frame">
-    <div class="ftext">
-      <h3 data-type>Button remap and combos</h3>
-      <p>Make spare remote buttons run actions and make two-button combos on a controller. It is built not to lock you out: hold Back for 6 seconds to clear it.</p>
-    </div>
-    <img src="img/remap.webp" loading="lazy" width="800" height="450" alt="The remap tab listing channel up, channel down, TV button and input button with example actions">
-  </article>
-
-  <article class="feature frame">
-    <div class="ftext">
-      <h3 data-type>Themes, wallpapers and packs</h3>
-      <p>A theme editor with a readability check, layered and animated wallpapers (video is experimental), a screensaver, and sound and icon packs. Everything is a file you can share. Packs get onto the TV with adb, because there is no internet permission.</p>
-    </div>
-    <img src="img/theme-editor.webp" loading="lazy" width="800" height="450" alt="The theme editor with hue, saturation and brightness sliders, a hex value and a readability line">
-  </article>
-
-  <article class="feature frame">
-    <div class="ftext">
-      <h3 data-type>The basics are there</h3>
-      <p>A wheel or a grid for your apps, a dock with recent apps, a stats strip, and a one-line help under every row in Setup. A tutorial teaches the controls.</p>
-    </div>
-    <img src="img/wheel.webp" loading="lazy" width="800" height="450" alt="The Visor home screen as a wheel of example apps with a focused tile and a dock">
-  </article>
+  </div>
+  <dl class="wrap trio">
+    <div><dt>Control center</dt><dd>Volume, brightness, sleep, screenshot, Wi-Fi, Bluetooth and a task manager, one button away. It needs one setting that you switch on once with adb.</dd></div>
+    <div><dt>Performance mode</dt><dd>When a game starts, Visor closes background apps and shows the free memory before and after. EXIT GAME goes home and closes it. The gain can be small.</dd></div>
+    <div><dt>Game profiles</dt><dd>Lower the picture size for one heavy game and get it back after. Some boxes refuse, and then a helper script does it over adb.</dd></div>
+  </dl>
 </section>
 
-<section id="install" class="block" aria-labelledby="h-install">
-  <h2 id="h-install" data-type>How it works in three steps</h2>
+<section class="band split wrap" aria-labelledby="h-notes">
+  <div class="text">
+    <h2 id="h-notes" data-type>Your phone’s notifications, on the TV</h2>
+    <p>A message lands on your phone and shows as a card in the corner of the TV. Open it, mute it or set a rule for that app. The ones you allow can wake the TV.</p>
+    <p class="small">Android sends them through Visor Link. iPhone and iPad alerts reach the TV over Bluetooth.</p>
+  </div>
+  <div class="stage notes" data-anim>
+    <div class="tv "><div class="screen"><img src="img/tv-home-grid.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The Visor home screen as a grid of apps"></div></div>
+    <img class="toast" src="img/card-notification.webp" loading="lazy" width="622" height="320" alt="A notification card that arrived on the TV from the phone">
+    <div class="phone side"><img src="img/android-notifications.webp" loading="lazy" decoding="async" width="720" height="1520" alt="A phone with Visor Link forwarding notifications"></div>
+  </div>
+  <figure class="list-fig">
+    <div class="tv "><div class="screen"><img src="img/tv-notifications-list.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The notifications list inside the control center"></div></div>
+    <figcaption>Missed one? They wait in a list in the control center.</figcaption>
+  </figure>
+</section>
+
+<section class="band split flip wrap" aria-labelledby="h-play">
+  <div class="text">
+    <h2 id="h-play" data-type>Send it to the big screen</h2>
+    <p>Share a video or a link from your phone and the TV asks which player to use, once. YouTube and Twitch links open in their own TV apps.</p>
+    <h3>AirPlay and Miracast</h3>
+    <p>Mirror an iPhone, iPad or Mac with AirPlay, or a Windows PC with Win + K. Both are off until you turn them on, and locked video may show black.</p>
+  </div>
+  <div class="stage play" data-anim>
+    <div class="tv"><div class="screen">
+      <img src="img/game.webp" loading="lazy" decoding="async" width="1600" height="900" alt="">
+      <div class="playing"><svg viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A video playing on the TV">
+<rect width="640" height="360" fill="#101a3d"/><circle cx="450" cy="120" r="46" fill="#ffd27a"/>
+<path d="M0 290 150 130l110 120 90-80 170 160 120-90v120H0z" fill="#3b1d66"/><path d="M0 330 110 240l120 80 130-60 280 80v20H0z" fill="#1a0b33"/>
+<rect x="40" y="322" width="560" height="6" fill="rgba(244,238,255,.3)"/><rect x="40" y="322" width="210" height="6" fill="#ff2e97"/><circle cx="250" cy="325" r="9" fill="#ff2e97"/>
+<text x="40" y="44" font-family="ShareTech,monospace" font-size="18" fill="#f4eeff">PLAYING FROM your phone</text></svg></div>
+      <img class="pcard" src="img/card-play.webp" loading="lazy" width="1152" height="436" alt="The card on the TV that asks to play the video from the phone">
+    </div></div>
+    <div class="flyer" aria-hidden="true"><i></i></div>
+    <div class="phone side"><img src="img/android-play.webp" loading="lazy" decoding="async" width="720" height="1520" alt="A phone sharing a video to the TV"></div>
+  </div>
+</section>
+
+<section class="band themes wrap" aria-labelledby="h-themes">
+  <div class="intro">
+    <h2 id="h-themes" data-type>Make it yours</h2>
+    <p class="sub">Six themes are built in, and the editor makes a seventh. Wallpapers can be still, layered or animated. Sound and icon packs are plain files you can share.</p>
+  </div>
+  <div class="theme-stage" data-anim>
+    <div class="tv lock big"><div class="screen" id="themes"><svg class="layer on" viewBox="0 0 640 360" style="--t-a:#FF2E97;--t-b:#A855F7;--t-bg0:#07040D;--t-bg1:#170A2C;--t-panel:#120A21;--t-text:#F4EEFF;--t-dim:#A99DC6" aria-hidden="true"><use href="#mini"/></svg><svg class="layer" viewBox="0 0 640 360" style="--t-a:#22E4FF;--t-b:#4C6FFF;--t-bg0:#03070D;--t-bg1:#0A1730;--t-panel:#0A1424;--t-text:#EAF6FF;--t-dim:#95ABC4" aria-hidden="true"><use href="#mini"/></svg><svg class="layer" viewBox="0 0 640 360" style="--t-a:#B8FF3D;--t-b:#18D982;--t-bg0:#040904;--t-bg1:#0C1C10;--t-panel:#0B160E;--t-text:#F0FFE8;--t-dim:#9FBA9C" aria-hidden="true"><use href="#mini"/></svg><svg class="layer" viewBox="0 0 640 360" style="--t-a:#FF7A1A;--t-b:#FF2D55;--t-bg0:#0B0504;--t-bg1:#200C08;--t-panel:#190B08;--t-text:#FFF1EA;--t-dim:#C6A398" aria-hidden="true"><use href="#mini"/></svg><svg class="layer" viewBox="0 0 640 360" style="--t-a:#FFC93D;--t-b:#2CE6C4;--t-bg0:#080704;--t-bg1:#1B170A;--t-panel:#16130A;--t-text:#FFF8E6;--t-dim:#BFB291" aria-hidden="true"><use href="#mini"/></svg><svg class="layer" viewBox="0 0 640 360" style="--t-a:#EDEDF7;--t-b:#8C93B0;--t-bg0:#060608;--t-bg1:#15161D;--t-panel:#111218;--t-text:#F7F7FB;--t-dim:#9C9FAF" aria-hidden="true"><use href="#mini"/></svg></div></div>
+    <div class="swatches" role="group" aria-label="Preview a theme"><button type="button" class="sw" aria-pressed="true" style="--c:#FF2E97;--c2:#A855F7">Synthwave</button><button type="button" class="sw" aria-pressed="false" style="--c:#22E4FF;--c2:#4C6FFF">Glacier</button><button type="button" class="sw" aria-pressed="false" style="--c:#B8FF3D;--c2:#18D982">Toxic</button><button type="button" class="sw" aria-pressed="false" style="--c:#FF7A1A;--c2:#FF2D55">Ember</button><button type="button" class="sw" aria-pressed="false" style="--c:#FFC93D;--c2:#2CE6C4">Solar</button><button type="button" class="sw" aria-pressed="false" style="--c:#EDEDF7;--c2:#8C93B0">Ghost</button></div>
+  </div>
+  <figure class="editor">
+    <div class="tv "><div class="screen"><img src="img/tv-theme-editor.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The theme editor with color sliders and a readability check"></div></div>
+    <figcaption><strong>Theme editor.</strong> Mix five colors with sliders. It warns you when text gets hard to read.</figcaption>
+  </figure>
+</section>
+
+<section class="band pad wrap" aria-labelledby="h-pad">
+  <h2 id="h-pad" data-type>Built around the controller</h2>
+  <div class="pad-grid">
+    <figure class="wide"><div class="tv lock"><div class="screen"><img src="img/tv-gamepad-test.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The gamepad test: a controller drawing where pressed buttons light up, with trigger bars"></div></div>
+      <figcaption><strong>Gamepad test.</strong> Every button, stick and trigger lights as you press it. Rumble check, and a quick mode for a flaky button.</figcaption></figure>
+    <figure><div class="tv "><div class="screen"><img src="img/tv-remap.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The remap screen listing remote buttons and the actions given to them"></div></div>
+      <figcaption><strong>Remap and combos.</strong> Give spare remote buttons a job and make two button combos. Hold Back for 6 seconds to clear it all.</figcaption></figure>
+    <figure><div class="tv "><div class="screen"><img src="img/tv-setup.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The Setup screen with a line of help under the focused row"></div></div>
+      <figcaption><strong>Setup that explains itself.</strong> Each row has one sentence of help. Hold a key and spin the right stick to change the volume.</figcaption></figure>
+  </div>
+</section>
+
+<section class="band saver" aria-labelledby="h-saver">
+  <div class="wrap saver-grid">
+    <div class="text">
+      <h2 id="h-saver" data-type>When you walk away</h2>
+      <p>The screensaver is a big clock that drifts so nothing burns in. While music plays it shows the cover and the song instead.</p>
+    </div>
+    <div class="saver-tvs" data-anim>
+      <div class="tv "><div class="screen"><img src="img/tv-screensaver.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The screensaver: a large clock over a dimmed city skyline"></div></div>
+      <div class="tv second"><div class="screen"><img src="img/tv-now-playing.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The music screen with cover art, song title and moving bars"></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="link" class="band linkapp" aria-labelledby="h-link">
+  <div class="wrap">
+    <h2 id="h-link" data-type>Visor Link</h2>
+    <p class="sub">The app for your phone or iPad. It works with your TV over your own Wi-Fi.</p>
+    <div class="pair" data-anim>
+      <div class="qr"><svg viewBox="-1 -1 23 23" aria-hidden="true"><rect x="-1" y="-1" width="23" height="23" fill="#f4eeff"/><path fill="#07040d" fill-rule="evenodd" d="M0 0h7v7h-7zM1 1v5h5v-5zM2 2h3v3h-3zM14 0h7v7h-7zM15 1v5h5v-5zM16 2h3v3h-3zM0 14h7v7h-7zM1 15v5h5v-5zM2 16h3v3h-3zM8 0h1v1h-1zM9 0h1v1h-1zM11 0h1v1h-1zM8 1h1v1h-1zM9 1h1v1h-1zM11 1h1v1h-1zM12 1h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM12 2h1v1h-1zM8 3h1v1h-1zM12 3h1v1h-1zM9 4h1v1h-1zM11 4h1v1h-1zM12 4h1v1h-1zM8 5h1v1h-1zM9 5h1v1h-1zM11 5h1v1h-1zM9 6h1v1h-1zM11 6h1v1h-1zM12 6h1v1h-1zM8 7h1v1h-1zM10 7h1v1h-1zM11 7h1v1h-1zM0 8h1v1h-1zM1 8h1v1h-1zM4 8h1v1h-1zM9 8h1v1h-1zM11 8h1v1h-1zM12 8h1v1h-1zM14 8h1v1h-1zM16 8h1v1h-1zM0 9h1v1h-1zM4 9h1v1h-1zM9 9h1v1h-1zM14 9h1v1h-1zM15 9h1v1h-1zM17 9h1v1h-1zM19 9h1v1h-1zM20 9h1v1h-1zM0 10h1v1h-1zM2 10h1v1h-1zM3 10h1v1h-1zM4 10h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM12 10h1v1h-1zM13 10h1v1h-1zM14 10h1v1h-1zM17 10h1v1h-1zM18 10h1v1h-1zM19 10h1v1h-1zM20 10h1v1h-1zM2 11h1v1h-1zM3 11h1v1h-1zM4 11h1v1h-1zM5 11h1v1h-1zM12 11h1v1h-1zM17 11h1v1h-1zM18 11h1v1h-1zM19 11h1v1h-1zM0 12h1v1h-1zM1 12h1v1h-1zM2 12h1v1h-1zM3 12h1v1h-1zM4 12h1v1h-1zM5 12h1v1h-1zM6 12h1v1h-1zM7 12h1v1h-1zM8 12h1v1h-1zM9 12h1v1h-1zM10 12h1v1h-1zM13 12h1v1h-1zM14 12h1v1h-1zM15 12h1v1h-1zM16 12h1v1h-1zM17 12h1v1h-1zM9 13h1v1h-1zM10 13h1v1h-1zM11 13h1v1h-1zM12 13h1v1h-1zM14 13h1v1h-1zM15 13h1v1h-1zM18 13h1v1h-1zM20 13h1v1h-1zM12 14h1v1h-1zM13 14h1v1h-1zM14 14h1v1h-1zM18 14h1v1h-1zM19 14h1v1h-1zM13 15h1v1h-1zM15 15h1v1h-1zM16 15h1v1h-1zM17 15h1v1h-1zM18 15h1v1h-1zM19 15h1v1h-1zM9 16h1v1h-1zM13 16h1v1h-1zM14 16h1v1h-1zM15 16h1v1h-1zM16 16h1v1h-1zM17 16h1v1h-1zM11 17h1v1h-1zM17 17h1v1h-1zM19 17h1v1h-1zM9 18h1v1h-1zM10 18h1v1h-1zM13 18h1v1h-1zM14 18h1v1h-1zM15 18h1v1h-1zM18 18h1v1h-1zM9 19h1v1h-1zM11 19h1v1h-1zM12 19h1v1h-1zM17 19h1v1h-1zM20 19h1v1h-1zM8 20h1v1h-1zM9 20h1v1h-1zM10 20h1v1h-1zM12 20h1v1h-1zM13 20h1v1h-1zM14 20h1v1h-1zM16 20h1v1h-1zM17 20h1v1h-1zM20 20h1v1h-1z"/></svg><i class="scan"></i></div>
+      <div><h3>Pair once, by QR code</h3>
+      <p>On the TV open Setup → SYSTEM → PHONE LINK → PAIRED DEVICES → PAIR NEW DEVICE. Scan the code, or type its six digits.</p></div>
+    </div>
+    <div class="tabs" id="tabs"></div>
+    <div class="panel" id="p-android" data-tab="Android">
+      <h3>Visor Link for Android</h3>
+      <div class="shots" tabindex="0" role="group" aria-label="Visor Link for Android screens"><figure class="shot"><div class="phone"><img src="img/android-home.webp" loading="lazy" decoding="async" width="720" height="1520" alt="Visor Link for Android home screen with the TV status"></div><figcaption><strong>Home</strong> See that the TV is there and what needs fixing.</figcaption></figure><figure class="shot"><div class="phone"><img src="img/android-play.webp" loading="lazy" decoding="async" width="720" height="1520" alt="Visor Link for Android sending a video to the TV"></div><figcaption><strong>Play on TV</strong> Share a video or a link and it opens in a player on the TV. Stop works from the phone.</figcaption></figure><figure class="shot"><div class="phone"><img src="img/android-browser.webp" loading="lazy" decoding="async" width="720" height="1520" alt="The Visor Link browser with a bar offering to play the found video on the TV"></div><figcaption><strong>Browser</strong> Open a site, start the video, and send it when the bar slides up.</figcaption></figure><figure class="shot"><div class="phone"><img src="img/android-mouse.webp" loading="lazy" decoding="async" width="720" height="1520" alt="Visor Link for Android trackpad with gyro and keyboard buttons"></div><figcaption><strong>Mouse and keyboard</strong> A trackpad, a gyro pointer you aim like a remote, and your phone’s keyboard.</figcaption></figure><figure class="shot"><div class="phone"><img src="img/android-packs.webp" loading="lazy" decoding="async" width="720" height="1520" alt="Visor Link for Android packs screen"></div><figcaption><strong>Packs</strong> Bundle sounds, icons, a wallpaper and a theme, then send them. No adb.</figcaption></figure><figure class="shot"><div class="phone"><img src="img/android-notifications.webp" loading="lazy" decoding="async" width="720" height="1520" alt="Visor Link for Android notification settings"></div><figcaption><strong>Notifications</strong> Pick which apps reach the TV. Answer a message by voice from the couch.</figcaption></figure><figure class="shot"><div class="phone"><img src="img/android-adb.webp" loading="lazy" decoding="async" width="720" height="1520" alt="Visor Link for Android ADB terminal and setup steps"></div><figcaption><strong>Setup help</strong> Run the TV’s setup steps and adb commands from your phone. Pairing by code needs Android 12.</figcaption></figure></div>
+    </div>
+    <div class="panel" id="p-ios" data-tab="iPhone and iPad">
+      <h3>Visor Link for iPhone and iPad</h3>
+      <div class="shots" tabindex="0" role="group" aria-label="Visor Link for iPhone and iPad screens"><figure class="shot"><div class="phone"><img src="img/ios-home.webp" loading="lazy" decoding="async" width="720" height="1561" alt="Visor Link on iPhone showing that the TV is ready"></div><figcaption><strong>Your TV</strong> Status at a glance, and everything you can do with the TV on one tab.</figcaption></figure><figure class="shot"><div class="phone"><img src="img/ios-play.webp" loading="lazy" decoding="async" width="720" height="1561" alt="Visor Link on iPhone sending a video to the TV"></div><figcaption><strong>Play on TV</strong> Share from Safari, YouTube, Photos or Files. A video from this device needs the app left open.</figcaption></figure><figure class="shot"><div class="phone"><img src="img/ios-browser.webp" loading="lazy" decoding="async" width="720" height="1561" alt="The Visor Link browser on iPhone with a found video"></div><figcaption><strong>Browser</strong> Open a site, start the video, and send it to the TV.</figcaption></figure><figure class="shot"><div class="phone"><img src="img/ios-mouse.webp" loading="lazy" decoding="async" width="720" height="1561" alt="Visor Link on iPhone trackpad and keyboard"></div><figcaption><strong>Mouse and keyboard</strong> A trackpad, a gyro pointer and a keyboard that opens when the TV asks for text.</figcaption></figure><figure class="shot"><div class="phone"><img src="img/ios-packs.webp" loading="lazy" decoding="async" width="720" height="1561" alt="Visor Link on iPhone packs screen"></div><figcaption><strong>Packs</strong> Make a pack from your own sounds, icons, wallpaper and theme, or send a zip.</figcaption></figure><figure class="shot"><div class="phone"><img src="img/ios-alerts.webp" loading="lazy" decoding="async" width="720" height="1561" alt="Visor Link on iPhone guide for alerts on the TV"></div><figcaption><strong>Alerts and setup</strong> iOS keeps notifications from apps, so the TV reads them over Bluetooth. The app walks you through it.</figcaption></figure></div>
+    </div>
+  </div>
+</section>
+
+<section id="install" class="band wrap" aria-labelledby="h-install">
+  <h2 id="h-install" data-type>On your TV in three steps</h2>
   <ol class="steps">
-    <li><strong>Prepare the TV.</strong> Turn on developer options and Wireless debugging.</li>
-    <li><strong>Connect and install.</strong> Pair with adb, then <code>adb install -r</code> the APK from the releases page.</li>
-    <li><strong>Switch on the extras.</strong> Optional one-time grants for the menu over games and the task manager.</li>
+    <li><strong>Prepare the TV.</strong> Turn on developer options, then Wireless debugging.</li>
+    <li><strong>Connect and install.</strong> Pair with adb, then run <code>adb install -r visor-launcher-v2.67.apk</code></li>
+    <li><strong>Switch on the extras.</strong> A few one time commands allow the menu over games, the task manager and notifications.</li>
   </ol>
+  <p class="sub">Each guide has the exact commands.</p>
   <div class="guides">
-    <a class="guide frame" href="https://github.com/Nokoding/visor-launcher/blob/main/docs/guide-laptop.md"><strong>I use a laptop</strong><span>Windows, macOS or Linux. Platform-tools, adb, the exact commands.</span></a>
-    <a class="guide frame" href="https://github.com/Nokoding/visor-launcher/blob/main/docs/guide-termux.md"><strong>I use only my phone</strong><span>Termux from F-Droid, adb on the phone, the same steps.</span></a>
+    <a class="guide" href="https://github.com/Nokoding/visor-launcher/blob/main/docs/guide-laptop.md"><strong>I have a computer</strong><span>Windows, macOS or Linux with Android platform-tools.</span></a>
+    <a class="guide" href="https://github.com/Nokoding/visor-launcher/blob/main/docs/guide-termux.md"><strong>I only have a phone</strong><span>Termux from F-Droid runs adb on the phone.</span></a>
   </div>
 </section>
 
-<section id="safety" class="block" aria-labelledby="h-safety">
-  <h2 id="h-safety" data-type>Safety and honesty</h2>
-  <ul class="list">
-    <li><strong>No internet permission.</strong> Visor cannot send anything off your TV. The permissions are listed in the README.</li>
-    <li><strong>The overlay is optional.</strong> The accessibility service that lets the menu open over games is off until you switch it on. It sees key presses and controller movement. It does not read the screen.</li>
-    <li><strong>Everything has an undo.</strong> Hold Back for 6 seconds to clear remaps. Two adb commands reset the display. Uninstalling removes it.</li>
-    <li><strong>Turning off Google TV's own launcher is optional</strong> and is the last step in the guides, with its undo.</li>
-    <li><strong>It is a beta.</strong> Most features were tested on a computer and tried on one box, an onn. Full HD Streaming Device. Other boxes are unknown, including Fire TV and Nvidia Shield. <a href="https://github.com/Nokoding/visor-launcher/blob/main/KNOWN-ISSUES.md">Known issues</a> lists what is not verified.</li>
-  </ul>
+<section id="get" class="band wrap" aria-labelledby="h-get">
+  <h2 id="h-get" data-type>Get Visor Link</h2>
+  <div class="get">
+    <div class="get-a">
+      <h3>Android</h3>
+      <p>Download the APK on your phone and open it. Android asks you to allow installs from your browser. Android 9 or newer. The app can update itself.</p>
+      <p class="cta"><a class="btn primary dl" data-file="apk" href="https://github.com/Nokoding/visor-launcher/releases/download/v2.67/visor-link-v1.17.apk">Download the APK</a></p>
+      <p class="small" data-meta="apk">Visor Link 1.17, about 520 KB.</p>
+    </div>
+    <div class="get-i">
+      <h3>iPhone and iPad</h3>
+      <p>iOS or iPadOS 26 or newer. The IPA is not signed, so a sideloading tool signs it with your Apple ID: <a href="https://github.com/nab138/iloader">iloader</a>, <a href="https://sidestore.io">SideStore</a> or <a href="https://altstore.io">AltStore</a>.</p>
+      <p>With a free Apple ID it stops opening after 7 days until you renew it in that tool. Install updates over the old one with the same Apple ID and it stays paired.</p>
+      <p class="cta"><a class="btn primary dl" data-file="ipa" href="https://github.com/Nokoding/visor-launcher/releases/download/v2.67/visor-link-v1.17.ipa">Download the IPA</a></p>
+      <p class="small" data-meta="ipa">Visor Link 1.17.</p>
+      <p>In SideStore or AltStore you can add this source and get updates there:</p>
+      <p class="source"><code id="src">https://raw.githubusercontent.com/Nokoding/visor-launcher/main/link-ios/apps.json</code><button type="button" id="copy" class="copy" hidden>Copy address</button></p>
+      <p class="small" id="copied" role="status"></p>
+    </div>
+  </div>
+  <p class="small">Check a download against <a href="https://github.com/Nokoding/visor-launcher/releases/download/v2.67/SHA256SUMS.txt">SHA256SUMS.txt</a>. Everything is also on the <a href="https://github.com/Nokoding/visor-launcher/releases">releases page</a>.</p>
 </section>
 
-<section id="faq" class="block" aria-labelledby="h-faq">
+<section id="safety" class="band wrap safety" aria-labelledby="h-safety">
+  <h2 id="h-safety" data-type>Safety and honesty</h2>
+  <div class="safety-cols">
+    <div>
+      <h3>What it connects to</h3>
+      <ul>
+        <li>GitHub, to look for updates.</li>
+        <li>Your TV and phone, to each other, on your own Wi-Fi.</li>
+        <li>Spotify, only if you set it up with your own Client ID.</li>
+        <li>The sites you open in the Visor Link browser, and the links you play.</li>
+        <li>Casting and Voice Monkey (Alexa), only if you turn them on.</li>
+      </ul>
+      <p>No account. No analytics.</p>
+    </div>
+    <div>
+      <h3>Good to know</h3>
+      <ul>
+        <li>Much of what passes between phone and TV is plain HTTP, not encrypted. Use it on a network you trust.</li>
+        <li>The overlay service is off until you switch it on. It sees key presses and controller movement so the menu can open.</li>
+        <li>Voice reply uses the microphone only while you record a reply.</li>
+        <li>Uninstalling removes Visor. The guides show how to undo every adb change.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>What was tried</h3>
+      <p>One onn. Full HD Streaming Device, and earlier builds of the apps on one Android phone and one iPad Air. Visor 2.67 and Visor Link 1.17 are new. Other TVs, phones and tablets are unknown, and some features have only been tested on a computer.</p>
+      <p><a href="https://github.com/Nokoding/visor-launcher/blob/main/KNOWN-ISSUES.md">Known issues</a> lists what is not verified.</p>
+    </div>
+  </div>
+</section>
+
+<section id="faq" class="band wrap" aria-labelledby="h-faq">
   <h2 id="h-faq" data-type>FAQ</h2>
   <div class="faq">
 <!-- FAQ:START (generated by deck/tools/make-site-faq.py from docs/faq.md) -->
 <details><summary>What is Visor Launcher?</summary><p>A launcher (home screen) for Android TV and Google TV boxes, made with a game controller in mind. It has a wheel and a grid for your apps, a PS style menu you can open over a game, performance mode, game profiles, stick volume, a gamepad test, themes, wallpapers, a screensaver and a tutorial. The tagline is "The Android launcher for gamers".</p></details>
-<details><summary>Is it safe?</summary><p>It has no INTERNET permission, so it cannot send anything off your TV. You can check: <code>aapt2 dump badging visor-launcher-*.apk</code> lists the permissions, and the README lists them too. The code is open and builds with plain tools.</p><p>The optional <strong>accessibility service</strong> (the "overlay service", off until you switch it on) is how the PS style menu can appear over other apps. While it is on, Android lets it see key presses and controller movement, which it needs to spot the PS button and to run your remaps, combos and volume gestures. It also notes which app is in front, only to skip apps you told it to leave alone. It does not read what is on the screen. The one exception is the task manager's experimental Force stop, which you start yourself and which presses the buttons on an app's App Info page. It stores nothing about the apps you use. You can turn it off any time.</p></details>
+<details><summary>Is it safe?</summary><p>There is no account, no ads and no analytics, and the code is open. It does use the network: GitHub for updates, your phone on your own Wi-Fi, casting if you turn it on, and Spotify if you set it up. The <a href="https://github.com/Nokoding/visor-launcher/blob/main/README.md#privacy">README</a> lists every connection and every permission.</p><p>The optional <strong>accessibility service</strong> (the overlay service, off until you switch it on) is how the menu can appear over other apps. What it can see is listed in the <a href="https://github.com/Nokoding/visor-launcher/blob/main/README.md#what-the-accessibility-service-can-see">README</a>. You can turn it off any time.</p></details>
 <details><summary>Which devices work?</summary><p>It was tried on one box: an onn. Full HD Streaming Device (Google TV, Android 14, 1.4 GB RAM) with a DualSense controller. Everything else is unknown. Android 9 or newer is the target (minSdk 28), but only newer versions were used.</p></details>
 <details><summary>Do I need a controller?</summary><p>No. The remote works for browsing. The controller-only parts are the PS style menu, stick volume, touchpad volume, the gamepad and gyro tests and the combos. A DualSense and an Xbox style controller are the ones it was built around.</p></details>
 <details><summary>Does it work with Google TV and Android TV?</summary><p>It is built for both. On Google TV the stock launcher still answers the Home button unless you turn it off (see below), so on Google TV Visor is more of an app you open than a replacement home screen until you do the optional last step.</p></details>
 <details><summary>Can I go back to the stock launcher?</summary><p>Yes. Uninstall Visor (<code>adb uninstall com.nokoding.deck</code>). If you turned the stock launcher off, turn it back on first: <code>adb shell pm enable com.google.android.apps.tv.launcherx</code> and give it the home role again. The guides (<a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/guide-laptop.md">laptop</a>, <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/guide-termux.md">phone</a>) have the exact commands.</p></details>
-<details><summary>How do I update?</summary><p>Download the new APK from the Releases page, check its SHA-256, and run <code>adb install -r</code> on it. Your settings stay. It only works over a build signed with the same key.</p></details>
+<details><summary>How do I update?</summary><p>Visor can update itself, see <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/updates.md">updates.md</a>. Or download the new APK from the Releases page, check its SHA-256, and run <code>adb install -r</code> on it. Your settings stay. It only works over a build signed with the same key.</p></details>
 <details><summary>Why is adb needed?</summary><p>Android does not let an ordinary app switch on its own accessibility service, read the usage history of other apps, or change the display. Those things need a one-time command that only adb (or a computer or phone with developer access) can give. You do them once. Visor works without them, with fewer features.</p></details>
 <details><summary>Why does Home still open the Google TV home screen?</summary><p>Google TV's own launcher answers the Home button as long as it is enabled. To change that you can turn it off with one adb command. That step is optional and the last one in the guides, because if nothing else answers Home you can end up without a home screen until you undo it. The undo is in the guides.</p></details>
-<details><summary>What happens if a remap locks me out?</summary><p>Hold the Back button for 6 seconds, anywhere. It clears the D-pad, OK and Back remaps. Or, from adb: <code>adb shell am start -n com.nokoding.deck/.HomeActivity --es deck_cmd reset_remap</code>. Or Setup, REMAP, RESET ALL REMAPS. Some buttons (Power, the PS button, game buttons) cannot be remapped at all, and Home needs extra warnings and has its own five-press escape.</p></details>
+<details><summary>What happens if a remap locks me out?</summary><p>Hold the Back button for 6 seconds, anywhere. It clears the D-pad, OK and Back remaps. Or, from adb: <code>adb shell am start -n com.nokoding.deck/.HomeActivity --es deck_cmd reset_remap</code>. Or Setup → REMAP → RESET ALL REMAPS. Some buttons (Power, the PS button, game buttons) cannot be remapped at all, and Home needs extra warnings and has its own five-press escape.</p></details>
 <details><summary>Does it work on Fire TV or Nvidia Shield?</summary><p>Unknown. Nobody has tried. It might, it might not. Please tell us if you do.</p></details>
-<details><summary>Why no internet permission, and how do wallpapers, themes and packs get on the TV?</summary><p>Because a launcher that cannot go online cannot leak anything, and does not need an update server. Wallpapers, themes, sound packs and icon packs are files that you push to the TV with adb from a computer or a phone. There are small scripts for it, and there is a page that runs on your phone (not on the TV) for sending wallpapers from its browser. See <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/wallpapers.md">wallpapers.md</a>, <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/themes.md">themes.md</a>, <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/sound-packs.md">sound-packs.md</a> and <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/icon-packs.md">icon-packs.md</a>.</p></details>
+<details><summary>How do wallpapers, themes and packs get on the TV?</summary><p>Send them from Visor Link, or push them with adb from a computer or a phone. See <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/wallpapers.md">wallpapers.md</a>, <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/themes.md">themes.md</a>, <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/sound-packs.md">sound-packs.md</a> and <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/icon-packs.md">icon-packs.md</a>.</p></details>
 <details><summary>How much battery, RAM or CPU does it use?</summary><p>Not measured properly. The target box has 1.4 GB of RAM, so the code keeps one decoded wallpaper at a time and frees things when you leave. Video wallpapers are experimental and may not suit a box that small. If you measure it, please share the numbers.</p></details>
 <details><summary>How do I report a bug?</summary><p>Open an issue with the bug report form on GitHub. Say which TV or box, which controller, which Android version, and what you pressed.</p></details>
-<details><summary>What is the licence?</summary><p>The code is MIT. The docs and images are CC BY 4.0. The fonts keep the SIL Open Font License. See <a href="https://github.com/Nokoding/visor-launcher/blob/main/NOTICE">NOTICE</a>.</p></details>
+<details><summary>What is the licence?</summary><p>The code is GPL-3.0. The docs and images are CC BY 4.0. Fonts and third party parts keep their own licences. See <a href="https://github.com/Nokoding/visor-launcher/blob/main/NOTICE">NOTICE</a>.</p></details>
 <details><summary>Is it related to Steam Deck?</summary><p>No. Visor is not related to the Steam Deck, the Valve handheld, or to any hardware or software that is also called Visor (for example a low vision magnifier app and an AR headset company use the same word). The word "Launcher" in the name is what sets this project apart. It is also not affiliated with or endorsed by Google, Sony, Microsoft or Valve.</p></details>
 <details><summary>Why is the package called com.nokoding.deck?</summary><p>The project was called Deck before it was called Visor. The package name stays so that older installs update in place.</p></details>
 <details><summary>Can I make my own theme, sound pack or icon pack?</summary><p>Yes. <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/themes.md">themes.md</a> explains the theme editor and the theme file. <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/sound-packs.md">sound-packs.md</a>, <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/icon-packs.md">icon-packs.md</a> and <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/wallpapers.md">wallpapers.md</a> explain the packs.</p></details>
-<details><summary>Why is it a beta?</summary><p>Almost everything was written and tested on a computer, and tried on one box. Several features were never tried on a real TV, and a few things were found not to work on that box. <a href="https://github.com/Nokoding/visor-launcher/blob/main/KNOWN-ISSUES.md">KNOWN-ISSUES.md</a> lists what, honestly.</p></details>
+<details><summary>Has it been tested?</summary><p>On a computer, and on one onn. Full HD Streaming Device with a DualSense, an iPad Air and one Android phone. <a href="https://github.com/Nokoding/visor-launcher/blob/main/KNOWN-ISSUES.md">KNOWN-ISSUES.md</a> lists what was not.</p></details>
 <!-- FAQ:END -->
   </div>
 </section>
 </main>
 
 <footer>
-  <p><a href="https://github.com/Nokoding/visor-launcher">GitHub</a> · Controller models: <a href="https://skfb.ly/opKOx">Playstation 5 Dualsense</a> by AHarmlessPotato and <a href="https://skfb.ly/o6Kox">Xbox Inalambric Controller (White)</a> by Chistodrako._., <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, adapted · Code MIT, docs and images CC BY 4.0, fonts SIL OFL · <a href="https://github.com/Nokoding/visor-launcher/blob/main/NOTICE">Notice</a></p>
-  <p>Visor Launcher is a public beta. It is not affiliated with or endorsed by Google, Sony, Microsoft or Valve. Android, Android TV, Google TV, PlayStation, DualSense, Xbox and Steam Deck are trademarks of their owners, used as plain text names only. Visor is not related to the Steam Deck.</p>
+  <p class="wrap"><a href="https://github.com/Nokoding/visor-launcher">GitHub</a> <a href="https://github.com/Nokoding/visor-launcher/releases">Releases</a> <a href="https://github.com/Nokoding/visor-launcher/blob/main/NOTICE">Notice</a> <button type="button" id="motion" class="copy" aria-pressed="false" hidden>Pause animations</button></p>
+  <p class="wrap">Code under GPL-3.0. Docs and images CC BY 4.0. Fonts under the SIL Open Font License.</p>
+  <p class="wrap">Visor is not affiliated with or endorsed by Apple, Google, Microsoft, Sony, Spotify, Twitch or Valve. Product names belong to their owners and are used as plain text only. Visor is not related to the Steam Deck.</p>
 </footer>
-<script type="module" src="site.js"></script>
+<script src="site.js" defer></script>
 </body>
 </html>

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Writes the FAQ accordion of the website (between the FAQ markers in site/index.html) from docs/faq.md,
-so the two never drift apart. Usage: python3 deck/tools/make-site-faq.py"""
-import html, os, re
+so the two never drift apart. Usage: python3 deck/tools/make-site-faq.py [path to faq.md]"""
+import html, os, re, sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
-md = open(os.path.join(ROOT, 'docs', 'faq.md'), encoding='utf-8').read()
+src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'docs', 'faq.md')
+md = open(src, encoding='utf-8').read()
 
 def inline(t):
     t = html.escape(t, quote=False)
