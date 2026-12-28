@@ -74,13 +74,19 @@ img.missing{visibility:hidden}
 .over .intro{text-align:center}
 .over .intro .sub{margin-inline:auto}
 .pin{padding-block:20px}
-.pin .tv{max-width:min(1000px,calc((100vh - 220px)*16/9));margin-inline:auto;min-width:0}
+.pin .tv{max-width:min(1000px,calc((100vh - 270px)*16/9));margin-inline:auto;min-width:0}
 .press{display:none;text-align:center;font:400 15px var(--mono);color:var(--dim);margin:16px 0 0}
-.press kbd{display:inline-block;font:700 15px var(--head);border:2px solid var(--a);border-radius:50%;width:46px;height:46px;line-height:42px;padding:0;color:var(--text);background:transparent;margin-right:8px}
+.pad{width:36px;height:36px;flex:none;fill:var(--text)}
+.ps{display:inline-block;min-width:36px;padding:2px 9px 3px;margin-right:10px;border:1.5px solid var(--dim);border-radius:6px;font:500 18px/1.35 var(--body,inherit);color:var(--text);transition:color .15s,border-color .15s}
+.js.motion .press.done .ps{color:var(--a);border-color:var(--a)}
+.padhints{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 32px;margin:14px 0 0;font:400 15px var(--mono);color:var(--dim)}
+.padhints span{display:inline-flex;align-items:center;gap:10px}
+@media (max-width:480px){.padhints{column-gap:18px}.pad{width:30px;height:30px}}
+.js.motion .padhints{opacity:.25;transition:opacity .3s}
+.js.motion .press.done+.padhints{opacity:1}
 .js.motion .track{height:190vh;--stick:64px}
 .js.motion .pin{position:sticky;top:var(--stick);min-height:min(calc(100vh - 64px),760px);display:flex;flex-direction:column;justify-content:center}
 .js.motion .press{display:block}
-.js.motion .press.done kbd{background:var(--a);color:#07040D}
 .js.motion .cc{opacity:0}
 .trio{display:grid;gap:26px;margin-block:30px 0}
 .trio div{border-top:2px solid var(--a);padding-top:12px}
