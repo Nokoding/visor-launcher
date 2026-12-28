@@ -1,0 +1,37 @@
+// Everything about the app target.
+#include "Version.xcconfig"
+
+PRODUCT_BUNDLE_IDENTIFIER = com.nokoding.visorlink
+PRODUCT_NAME = VisorLink
+IPHONEOS_DEPLOYMENT_TARGET = 26.0
+TARGETED_DEVICE_FAMILY = 1,2
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+SWIFT_VERSION = 6.0
+SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor
+SWIFT_APPROACHABLE_CONCURRENCY = YES
+CODE_SIGN_STYLE = Automatic
+LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks
+
+GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_FILE = Support/Info.plist
+INFOPLIST_KEY_CFBundleDisplayName = Visor Link
+INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.utilities
+INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES
+INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES
+INFOPLIST_KEY_UILaunchScreen_Generation = YES
+INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
+ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = RetroSet Visor SunsetCut TVAndPhone
+ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor
+ENABLE_PREVIEWS = NO
+ALWAYS_SEARCH_USER_PATHS = NO
+
+EXCLUDED_ARCHS[sdk=iphonesimulator*] = x86_64
+
+// Play on TV in the share sheet (VisorShare). Build without it with: xcodebuild ... SHARE_EXTENSION=NO
+// From a finished unsigned .ipa it can also be taken out by hand: delete Payload/VisorLink.app/PlugIns.
+SHARE_EXTENSION = YES
+SHARE_LEFT_OUT_NO = VisorShare.appex
+EXCLUDED_SOURCE_FILE_NAMES = $(inherited) $(SHARE_LEFT_OUT_$(SHARE_EXTENSION))
