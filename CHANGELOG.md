@@ -1,10 +1,23 @@
 # Changelog
 
-Visor Launcher was developed privately as "Deck" until this public beta. Versions below are the internal numbers.
+Visor Launcher was called Deck while it was first built. The version numbers carry on from then.
 
-## Not released yet
+## 2.67
 
-- The 12,000 triangle controller model is the default again, in the app and on the website. FULL stays in Setup (3D MODEL DETAIL). The download link on the website and in the guides points at 2.19-beta again.
+The first public release since 2.20-beta. One release holds the TV app, Visor Link for Android 1.17 and Visor Link for iPhone and iPad 1.17. The licence changed from MIT to GPL-3.0.
+
+### Since 2.20
+
+- **Your phone:** Visor Link pairs with the TV: notifications and voice reply (Android), mouse and keyboard, play a link on the TV, packs, setup steps and an ADB terminal.
+- **Notifications:** cards on the TV, a full screen scene that can wake it, iPhone and iPad alerts over Bluetooth.
+- **Casting:** AirPlay and Miracast receivers.
+- **Music:** a now playing screen and a Spotify row.
+- **Screen:** brightness, idle dim and night light, new wallpapers, themes and screensaver options.
+- **Updates and safety:** the app updates itself from GitHub, roll back, a SAFE MENU.
+- **Setup:** ADB on the TV itself, a link keep alive and log, a new layout with help for every row.
+- The app now asks for the INTERNET permission. See the README's Privacy section.
+
+Much of this has had little testing on a real TV, see [KNOWN-ISSUES.md](KNOWN-ISSUES.md).
 
 ## 2.20-beta (extra build)
 

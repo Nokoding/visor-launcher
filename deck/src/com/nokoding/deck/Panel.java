@@ -42,21 +42,30 @@ final class Panel extends View implements TextReveal.Callback {
         int sel;
         boolean slider;       // slider row
         int min, max, step, val;
+        /** 2.59: a slider's own words for its value, drawn small. Null shows the number. */
+        String valueText;
         int swatchColor;      // 0 = none
         Runnable onOk, onChange;
         boolean armed, swatch, danger, sub, disabled;
+        /** 2.42: a value row where OK runs onOk (hear the sound) and only Left and Right change the value. */
+        boolean keepOk;
+        /** 2.24: set by Panel while the row shows GAMEPAD ONLY (remote mode, a row that needs a gamepad). */
+        boolean tagged;
         /** Two line row: small label on top, the full info text below (commands, report lines). */
         boolean two;
+        /** 2.64: a two line row with its label in normal size, for things to press. */
+        boolean big;
         // 2.3 draw cache: rebuilt only when something shown changes
         final TypeDraw.Piece pa = new TypeDraw.Piece(), pb = new TypeDraw.Piece();
         String mark;
         float markW;
         private boolean kF, kArmed, kDis, kSw;
         private int kSel = Integer.MIN_VALUE, kVal, kGen = -1;
-        private String kLabel, kInfo;
+        private String kLabel, kInfo, kText;
 
         Row(String label) { this.label = label == null ? "" : label.toUpperCase(Locale.ROOT); }
         Row two(String text) { two = true; info = text == null ? "" : text; return this; }
+        Row line(String text) { big = true; return two(text); }
         /** Shown dimmed; OK, left and right do nothing. */
         Row disabled(boolean d) { disabled = d; if (d) armed = false; return this; }
         Row values(int sel, String... v) { values = v; this.sel = Math.max(0, Math.min(sel, v.length - 1)); return this; }
@@ -65,6 +74,7 @@ final class Panel extends View implements TextReveal.Callback {
             this.val = Math.max(min, Math.min(max, val)); return this;
         }
         Row ok(Runnable r) { onOk = r; return this; }
+        Row preview(Runnable r) { onOk = r; keepOk = true; return this; }
         Row change(Runnable r) { onChange = r; return this; }
         Row confirm(String c) { confirm = c; return this; }
         Row swatch() { swatch = true; return this; }
@@ -125,7 +135,7 @@ final class Panel extends View implements TextReveal.Callback {
     private String iconLabel = "";
     private CharSequence iconShown = "";
     private boolean flyRight;
-    private final Path card = new Path(), inner = new Path();
+    private final Path card = new Path(), inner = new Path(), arrow = new Path();
     private final Paint plate = Ui.fill(), cardLine = Ui.stroke(1), cursorP = Ui.fill(), bracket = Ui.stroke(2);
     private final Paint bmp = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
     private final TextPaint cardText;
@@ -214,6 +224,42 @@ final class Panel extends View implements TextReveal.Callback {
         gamepad = g;
         style = st;
         invalidate();
+    }
+
+    // ---------------------------------------------------------------- 2.24 remote mode
+
+    private final RemoteBar rbar = new RemoteBar();
+    private final Paint rowFill = Ui.fill(), rowBar = Ui.fill();
+    private String[] remoteHints;
+    private int hintCtx = -1, hintKey = -1;
+    private boolean hintTabs;
+
+    /** The row needs a gamepad and the last input is a remote: it shows GAMEPAD ONLY and does nothing. */
+    private boolean padOff(Row r) {
+        if (!RemoteUi.live()) return false;
+        String tn = tabNames.isEmpty() ? "" : tabNames.get(Math.max(0, Math.min(tab, tabNames.size() - 1)));
+        return RemoteUi.padOnlyRow(kind, tn, r.label);
+    }
+
+    /** Disabled for any reason: its own, or greyed as GAMEPAD ONLY. */
+    private boolean dis(Row r) { return r.disabled || padOff(r); }
+
+    private int remoteCtx() {
+        Row r = current();
+        boolean value = r != null && (r.slider || (r.values != null && r.values.length >= 2));
+        boolean action = r != null && !r.disabled && r.onOk != null;
+        return RemoteUi.panelCtx(hasTabs(), focus == -1 && hasTabs(), r != null && padOff(r), value, action);
+    }
+
+    private void drawRemoteHints(Canvas c, float x0, float x1, float fy) {
+        int ctx = remoteCtx();
+        if (remoteHints == null || hintCtx != ctx || hintKey != RemoteUi.menuKey || hintTabs != hasTabs()) {
+            remoteHints = RemoteUi.hints(ctx, hasTabs(), RemoteUi.menuKey);
+            hintCtx = ctx;
+            hintKey = RemoteUi.menuKey;
+            hintTabs = hasTabs();
+        }
+        rbar.draw(c, remoteHints, x0, fy, x1, 1f);
     }
 
     // ---------------------------------------------------------------- 2.3 animation setup
@@ -678,7 +724,7 @@ final class Panel extends View implements TextReveal.Callback {
     boolean switchTab(int d) {
         if (!hasTabs()) return false;
         disarm();
-        tab = (tab + d + tabs.size()) % tabs.size();
+        tab = TabWrap.next(tab, d, tabs.size());
         if (focus != -1) focus = 0;
         scroll = 0;
         startReveal(false, 0);
@@ -687,11 +733,29 @@ final class Panel extends View implements TextReveal.Callback {
         return true;
     }
 
+    /** 2.28 remote mode: what the focused row is for RemoteSideNav. */
+    int sideKind() {
+        if (focus == -1) return RemoteSideNav.PLAIN;
+        Row r = current();
+        if (r == null || dis(r)) return RemoteSideNav.PLAIN;
+        if (r.slider || (r.values != null && r.values.length >= 2)) return RemoteSideNav.VALUE;
+        return r.sub && r.onOk != null ? RemoteSideNav.ENTRY : RemoteSideNav.PLAIN;
+    }
+
+    /** 2.33: the focus is on the section strip. RemoteSideNav never applies there. */
+    boolean onStrip() { return hasTabs() && focus == -1; }
+
+    /** 2.28: the first section is shown (the leftmost column). */
+    boolean leftmost() { return tab == 0; }
+
+    /** 2.28: a page below another one, which has no section strip. */
+    boolean subPage() { return !hasTabs(); }
+
     /** Left or right: tab strip, value rows and sliders. */
     boolean change(int d) {
         if (focus == -1) return switchTab(d);
         Row r = current();
-        if (r == null || r.disabled) return false;
+        if (r == null || dis(r)) return false;
         if (r.slider) {
             int nv = Math.max(r.min, Math.min(r.max, r.val + d * r.step));
             if (nv == r.val) return false;
@@ -709,9 +773,9 @@ final class Panel extends View implements TextReveal.Callback {
     /** @return true if something happened. */
     boolean ok() {
         Row r = current();
-        if (r == null || r.disabled) return false;
+        if (r == null || dis(r)) return false;
         if (r.slider) return false;
-        if (r.values != null) return change(1);
+        if (r.values != null && !r.keepOk) return change(1);
         if (r.onOk == null) return false;
         if (r.confirm != null && !r.armed) { r.armed = true; startConfirm(r); invalidate(); return true; }
         r.armed = false;
@@ -725,18 +789,20 @@ final class Panel extends View implements TextReveal.Callback {
 
     /** Builds the row's text pieces when what it shows changed (focus, value, info, theme). */
     private void prep(Row r, boolean f) {
-        if (r.kGen == gen && r.kF == f && r.kArmed == r.armed && r.kDis == r.disabled && r.kSel == r.sel && r.kVal == r.val
-                && r.kLabel == r.label && r.kInfo == r.info && r.kSw == (r.swatchColor != 0)) return;
-        r.kGen = gen; r.kF = f; r.kArmed = r.armed; r.kDis = r.disabled; r.kSel = r.sel; r.kVal = r.val; r.kLabel = r.label; r.kInfo = r.info;
+        if (r.kGen == gen && r.kF == f && r.kArmed == r.armed && r.kDis == dis(r) && r.kSel == r.sel && r.kVal == r.val
+                && r.kLabel == r.label && r.kInfo == r.info && r.kText == r.valueText && r.kSw == (r.swatchColor != 0)) return;
+        r.kGen = gen; r.kF = f; r.kArmed = r.armed; r.kDis = dis(r); r.kSel = r.sel; r.kVal = r.val; r.kLabel = r.label; r.kInfo = r.info; r.kText = r.valueText;
         r.kSw = r.swatchColor != 0;
         float w = rowW > 0 ? rowW : Ui.px(1064);
         r.mark = null;
         r.markW = 0f;
+        final boolean tag = padOff(r);
+        r.tagged = tag;
         if (r.two) {
-            if (!r.disabled && f && r.onOk != null) { r.mark = "[ OK ]"; r.markW = value.measureText(r.mark) + Ui.px(16); }
-            r.pa.set(RowFit.ellipsize(r.label, w - Ui.px(40), mSmall), small);
+            if (!dis(r) && f && r.onOk != null) { r.mark = "[ OK ]"; r.markW = value.measureText(r.mark) + Ui.px(16); }
+            r.pa.set(RowFit.ellipsize(tag ? r.label + "  //  " + RemoteUi.TAG : r.label, w - Ui.px(40) - (r.big ? r.markW : 0), r.big ? mLabel : mSmall), r.big ? label : small);
             String body = r.armed && r.confirm != null ? r.confirm : (r.info == null ? "" : r.info);
-            r.pb.set(RowFit.ellipsize(body, w - Ui.px(40) - r.markW, mInfo), infoP);
+            r.pb.set(RowFit.ellipsize(body, w - Ui.px(40) - r.markW, r.big ? mSmall : mInfo), r.big ? small : infoP);
             return;
         }
         String lt = r.armed && r.confirm != null ? r.confirm : r.label;
@@ -744,12 +810,12 @@ final class Panel extends View implements TextReveal.Callback {
         float labelW = label.measureText(lt), valueW = 0f, extra = 0f, minValue = 0f, reserve = 0f;
         float decor = 0f;
         String vt = "";
-        if (r.slider) {
-            vt = String.valueOf(r.val);
-            valueW = value.measureText(vt);
+        if (r.slider && !tag) {
+            vt = r.valueText != null ? r.valueText : String.valueOf(r.val);
+            valueW = (r.valueText != null ? infoP : value).measureText(vt);
             extra = Ui.px(250) + Ui.px(18) + (r.swatchColor != 0 ? Ui.px(40) : 0f);
             minValue = valueW;
-        } else if (r.values != null) {
+        } else if (r.values != null && !tag) {
             vt = r.values[Math.max(0, Math.min(r.sel, r.values.length - 1))];
             // the arrows' room counts focused or not, so a label keeps its length when focus lands on it
             decor = value.measureText("<  ") + value.measureText("  >");
@@ -757,22 +823,22 @@ final class Panel extends View implements TextReveal.Callback {
             extra = r.swatch ? Ui.px(22) * 2.6f : 0f;
             minValue = decor + value.measureText(RowFit.DOTS);
         } else {
-            if (!r.disabled && (r.sub || (f && r.onOk != null))) {
+            if (!dis(r) && (r.sub || (f && r.onOk != null))) {
                 r.mark = r.sub ? ">" : "[ OK ]";
                 r.markW = value.measureText(r.mark) + Ui.px(16);
             }
-            vt = r.info == null ? "" : r.info;
+            vt = tag ? RemoteUi.TAG : (r.info == null ? "" : r.info);
             valueW = vt.isEmpty() ? 0f : infoP.measureText(vt);
             reserve = r.markW;
             minValue = Math.min(valueW, infoP.measureText(RowFit.DOTS));
         }
         RowFit.split(usable, reserve, labelW, valueW, extra, minValue, Ui.px(24), Ui.px(120), split);
         r.pa.set(RowFit.ellipsize(lt, split.labelMax, mLabel), label);
-        if (r.slider) {
-            r.pb.set(vt, value);
-        } else if (r.values != null) {
+        if (r.slider && !tag) {
+            r.pb.set(vt, r.valueText != null ? infoP : value);
+        } else if (r.values != null && !tag) {
             String v = RowFit.ellipsize(vt, split.valueMax - decor, mValue);
-            r.pb.set(f && !r.disabled ? "<  " + v + "  >" : v, value);
+            r.pb.set(f && !dis(r) ? "<  " + v + "  >" : v, value);
         } else {
             r.pb.set(RowFit.ellipsize(vt, split.valueMax, mInfo), infoP);
         }
@@ -912,6 +978,14 @@ final class Panel extends View implements TextReveal.Callback {
                 Ui.cut(tabShape, rr.left, rr.top, rr.right, rr.bottom, Ui.px(12), Ui.px(4));
                 boolean cur = i == tab;
                 if (cur) c.drawPath(tabShape, tabFill); else c.drawPath(tabShape, tabLine);
+                if (cur && focus == -1 && RemoteUi.live()) {
+                    // 2.24: the section strip has focus, so the current section gets a bold ring
+                    tabLine.setStrokeWidth(Math.max(2f, Ui.px(4f)));
+                    tabLine.setColor(t.text);
+                    c.drawPath(tabShape, tabLine);
+                    tabLine.setColor(Ui.alpha(t.a, 0.5f));
+                    tabLine.setStrokeWidth(Math.max(1f, Ui.px(1.5f)));
+                }
                 tabText.setColor(cur ? t.bg0 : t.dim);
                 String n = tabNames.get(i);
                 c.drawText(n, rr.centerX() - tabW[i] / 2f, rr.centerY() - (tabText.ascent() + tabText.descent()) / 2f, tabText);
@@ -925,6 +999,7 @@ final class Panel extends View implements TextReveal.Callback {
             rowRect(i, rr);
             boolean f = i == focus;
             prep(r, f);
+            if (f && RemoteUi.live()) RemoteBar.rowFocus(c, rr, rowFill, rowBar, t);
             // this row's animation state
             TextReveal src = reveal;
             int li = lineFor(i);
@@ -951,6 +1026,9 @@ final class Panel extends View implements TextReveal.Callback {
             float th = h * VIS / rows.size(), ty = top + (h - th) * scroll / Math.max(1, rows.size() - VIS);
             c.drawRect(px + pw - Ui.px(18), top, px + pw - Ui.px(14), top + h, barOff);
             c.drawRect(px + pw - Ui.px(18), ty, px + pw - Ui.px(14), ty + th, bar);
+            // 2.64: say in words that the list goes on, in the gaps above the first row and under the last one. It stands still
+            if (PanelMore.above(scroll)) more(c, t, top - Ui.px(4), true);
+            if (PanelMore.below(scroll, rows.size(), VIS)) more(c, t, top + h + Ui.px(20), false);
         }
 
         float fy = py + ph - Ui.px(28);
@@ -964,11 +1042,28 @@ final class Panel extends View implements TextReveal.Callback {
                 x += Glyphs.draw(c, style, Glyphs.LB, true, x, fy - Ui.px(6), Ui.px(13), glyph, small) + Ui.px(6);
                 hintPad(c, x, fy, Glyphs.RB, "TABS");
             }
+        } else if (RemoteUi.live()) {
+            drawRemoteHints(c, x0, fy, x1);
         } else {
             String hint = hasTabs() ? "UP DOWN  SELECT    LEFT RIGHT  CHANGE    UP TOP  TABS    OK  APPLY"
                     : "UP DOWN  SELECT    LEFT RIGHT  CHANGE    OK  APPLY";
             c.drawText(hint, x0, fy, small);
         }
+    }
+
+    /** A small arrow and MORE, centered, in the theme's accent. base is the text's baseline. */
+    private void more(Canvas c, Ui.Theme t, float base, boolean up) {
+        float s = Ui.px(7), gap = Ui.px(8), w = small.measureText("MORE");
+        float x = px + (pw - (2 * s + gap + w)) / 2f, mid = base - Ui.px(6);
+        arrow.rewind();
+        arrow.moveTo(x, mid + (up ? s / 2f : -s / 2f));
+        arrow.lineTo(x + 2 * s, mid + (up ? s / 2f : -s / 2f));
+        arrow.lineTo(x + s, mid + (up ? -s / 2f : s / 2f));
+        arrow.close();
+        c.drawPath(arrow, bar);
+        small.setColor(t.a);
+        c.drawText("MORE", x + 2 * s + gap, base, small);
+        small.setColor(t.dim);
     }
 
     /** The two pieces of a row type in order: label first, then the value side. */
@@ -984,8 +1079,22 @@ final class Panel extends View implements TextReveal.Callback {
     private void drawTwo(Canvas c, Row r, RectF rr, boolean f, Ui.Theme t, int k, boolean cur) {
         float x = rr.left + Ui.px(20);
         boolean done = k >= r.units();
+        if (r.big) {
+            tint(label, dis(r) ? Ui.alpha(t.dim, f ? 0.75f : 0.5f) : (f ? t.text : Ui.alpha(t.text, 0.74f)));
+            tint(small, f && !dis(r) ? t.a : t.dim);
+            if (r.mark != null && done) {
+                tint(value, t.a);
+                float mw = r.markW - Ui.px(16);
+                c.drawText(r.mark, mx(rr.right - Ui.px(20) - mw, mw), rr.top + Ui.px(38), value);
+            }
+            pieces(c, r, k, x, rr.top + Ui.px(31), label, x, rr.top + Ui.px(54), small, cur);
+            label.setColor(t.text);
+            small.setColor(t.dim);
+            value.setColor(t.a);
+            return;
+        }
         tint(small, f ? t.a : t.dim);
-        tint(infoP, r.disabled ? Ui.alpha(t.dim, 0.6f) : (f ? t.text : Ui.alpha(t.text, 0.82f)));
+        tint(infoP, dis(r) ? Ui.alpha(t.dim, 0.6f) : (f ? t.text : Ui.alpha(t.text, 0.82f)));
         if (r.mark != null && done) {
             tint(value, t.a);
             float mw = r.markW - Ui.px(16);
@@ -1001,7 +1110,7 @@ final class Panel extends View implements TextReveal.Callback {
         float base = rr.centerY() - (label.ascent() + label.descent()) / 2f;
         int lc = r.danger ? Ui.DANGER : t.text;
         int labelColor = f ? lc : Ui.alpha(lc, 0.74f);
-        if (r.disabled) labelColor = Ui.alpha(t.dim, f ? 0.75f : 0.5f);
+        if (dis(r)) labelColor = Ui.alpha(t.dim, f ? 0.75f : 0.5f);
         if (r.armed) labelColor = Ui.DANGER;
         tint(label, labelColor);
         float vy = rr.centerY() - (value.ascent() + value.descent()) / 2f;
@@ -1009,7 +1118,7 @@ final class Panel extends View implements TextReveal.Callback {
         int units = r.units();
         boolean done = k >= units;
         float frac = units == 0 ? 1f : k / (float) units;
-        if (r.slider) {
+        if (r.slider && !r.tagged) {
             tint(value, f ? t.a : t.dim);
             float vw = r.pb.w;
             int segs = 18;
@@ -1029,8 +1138,8 @@ final class Panel extends View implements TextReveal.Callback {
             bar.setColor(t.a);
             barOff.setColor(Ui.alpha(t.dim, 0.25f));
             pieces(c, r, k, lx, base, label, right - vw, vy, value, cur);
-        } else if (r.values != null) {
-            tint(value, f && !r.disabled ? t.a : Ui.alpha(t.dim, r.disabled ? 0.6f : 1f));
+        } else if (r.values != null && !r.tagged) {
+            tint(value, f && !dis(r) ? t.a : Ui.alpha(t.dim, dis(r) ? 0.6f : 1f));
             float vw = r.pb.w;
             if (r.swatch && r.sel >= 0 && r.sel < Ui.THEMES.length && Ui.THEMES[r.sel] != null && done) {
                 float sz = Ui.px(22), sy = rr.centerY() - sz / 2f, vx = right - vw;

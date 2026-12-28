@@ -18,18 +18,20 @@ final class RemapAction {
             RECENTS = 8, QUICK = 9, POWER_MENU = 10, SCREENSHOT = 11, PREV_APP = 12, PLAY_PAUSE = 13, NEXT = 14,
             PREV = 15, STOP = 16, VOL_UP = 17, VOL_DOWN = 18, MUTE = 19, ANDROID_SETTINGS = 20, INPUT_PICKER = 21,
             KEY_UP = 22, KEY_DOWN = 23, KEY_LEFT = 24, KEY_RIGHT = 25, KEY_OK = 26, KEY_BACK = 27, TOGGLE_PROFILE = 28,
-            EXIT_GAME = 29, PERF_TOGGLE = 30;
-    static final int COUNT = 31;
+            EXIT_GAME = 29, PERF_TOGGLE = 30, BRIGHT_UP = 31, BRIGHT_DOWN = 32, NIGHT_TOGGLE = 33;
+    static final int COUNT = 34;
 
     private static final String[] ID = {"default", "nothing", "app", "deck_home", "deck_ps", "deck_setup", "home", "back",
             "recents", "quick", "power", "shot", "prev_app", "play_pause", "next", "prev", "stop", "vol_up", "vol_down", "mute",
-            "settings", "inputs", "key_up", "key_down", "key_left", "key_right", "key_ok", "key_back", "profile", "exit_game", "perf"};
+            "settings", "inputs", "key_up", "key_down", "key_left", "key_right", "key_ok", "key_back", "profile", "exit_game", "perf",
+            "bright_up", "bright_down", "night"};
 
     private static final String[] NAME = {"DEFAULT", "DO NOTHING", "LAUNCH APP", "OPEN VISOR HOME", "OPEN VISOR PS MENU",
             "OPEN VISOR SETUP", "HOME", "BACK", "RECENTS", "QUICK SETTINGS", "POWER MENU", "SCREENSHOT", "PREVIOUS APP",
             "MEDIA PLAY PAUSE", "MEDIA NEXT", "MEDIA PREVIOUS", "MEDIA STOP", "VOLUME UP", "VOLUME DOWN", "MUTE",
             "ANDROID SETTINGS", "OPEN INPUT PICKER", "INSIDE VISOR: UP", "INSIDE VISOR: DOWN", "INSIDE VISOR: LEFT",
-            "INSIDE VISOR: RIGHT", "INSIDE VISOR: OK", "INSIDE VISOR: BACK", "TOGGLE GAME PROFILE", "EXIT GAME", "TOGGLE PERFORMANCE MODE"};
+            "INSIDE VISOR: RIGHT", "INSIDE VISOR: OK", "INSIDE VISOR: BACK", "TOGGLE GAME PROFILE", "EXIT GAME", "TOGGLE PERFORMANCE MODE",
+            "BRIGHTNESS UP", "BRIGHTNESS DOWN", "NIGHT LIGHT TOGGLE"};
 
     private static final String[] HELP = {
             "Leaves the button to the system, so it does what it always did.",
@@ -62,7 +64,10 @@ final class RemapAction {
             "Inside Visor this button reads as the Back key, and in other apps it does its normal job.",
             "Turns the game profile of the app in front on or off, which needs the overlay service and the Visor display method.",
             "Goes back to Visor and closes the game that is in front, the same as the EXIT GAME tile.",
-            "Turns performance mode between off and games, the same as its tile in the control center."};
+            "Turns performance mode between off and games, the same as its tile in the control center.",
+            "Makes the screen one step brighter with the software dim, which needs the overlay service outside Visor.",
+            "Makes the screen one step darker with the software dim, which needs the overlay service outside Visor.",
+            "Turns the warm night light on or off with a fade, which needs the overlay service outside Visor."};
 
     /** What the LONG PRESS list shows in place of DEFAULT. */
     static final String SAME_NAME = "SAME AS SHORT PRESS";
@@ -106,7 +111,7 @@ final class RemapAction {
 
     /** Global actions only an accessibility service can perform (outside Deck there is no other way). */
     static boolean needsService(int a) {
-        return a == HOME || a == BACK || a == RECENTS || a == QUICK || a == POWER_MENU || a == SCREENSHOT;
+        return a == HOME || a == BACK || a == RECENTS || a == QUICK || a == POWER_MENU || a == SCREENSHOT || a == BRIGHT_UP || a == BRIGHT_DOWN || a == NIGHT_TOGGLE;
     }
 
     /**
@@ -116,7 +121,7 @@ final class RemapAction {
      */
     static int[] picker(boolean nav, boolean inputs) {
         int[] all = {DEFAULT, NOTHING, APP, DECK_HOME, DECK_PS, DECK_SETUP, HOME, BACK, RECENTS, QUICK, POWER_MENU, SCREENSHOT,
-                PREV_APP, PLAY_PAUSE, NEXT, PREV, STOP, VOL_UP, VOL_DOWN, MUTE, ANDROID_SETTINGS, INPUT_PICKER, TOGGLE_PROFILE, EXIT_GAME, PERF_TOGGLE,
+                PREV_APP, PLAY_PAUSE, NEXT, PREV, STOP, VOL_UP, VOL_DOWN, MUTE, ANDROID_SETTINGS, INPUT_PICKER, TOGGLE_PROFILE, EXIT_GAME, PERF_TOGGLE, BRIGHT_UP, BRIGHT_DOWN, NIGHT_TOGGLE,
                 KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_OK, KEY_BACK};
         int n = 0;
         int[] out = new int[all.length];

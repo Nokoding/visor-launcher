@@ -22,9 +22,11 @@ final class Guards29 {
         if (dir == null) return;
         try {
             File deck = new File(dir, "../../../..");
-            String mf = read(new File(deck, "AndroidManifest.xml"));
+            String mf = Guards27.publicManifest(read(new File(deck, "AndroidManifest.xml")));
             String build = read(new File(deck, "tools/build.sh"));
-            check(build.contains("--version-code 24 --version-name 2.20-beta") && mf.contains("android:versionCode=\"24\"") && mf.contains("android:versionName=\"2.20-beta\""), "version 24 / 2.20-beta in the manifest and build.sh");
+            check(build.contains("--version-code 81 --version-name 2.67") && mf.contains("android:versionCode=\"81\"") && mf.contains("android:versionName=\"2.67\""), "version 81 / 2.67 in the manifest and build.sh");
+            String homeSrc = read(new File(dir, "HomeActivity.java"));
+            check(homeSrc.contains("if (preview != null) return false;") && homeSrc.contains("dr.setTranslationZ(Ui.px(400))"), "2.21: the screensaver preview hides the focus frame and sits above the wheel");
             java.util.regex.Matcher m = java.util.regex.Pattern.compile("<uses-permission android:name=\"([^\"]+)\"").matcher(mf);
             int perms = 0;
             while (m.find()) perms++;
@@ -38,12 +40,12 @@ final class Guards29 {
             check(body.indexOf("tp.dismiss()") > 0 && body.indexOf("tp.dismiss()") < body.indexOf("openTutorial(true)"), "the tutorial is marked as offered before it opens");
             String ps = read(new File(dir, "PsService.java"));
             check(ps.contains("ComboGate") && ps.contains("cg.onKey("), "the overlay service checks combos before single button rules");
-            int cd = home.indexOf("if (comboDeck(e)) return true;");
+            int cd = home.indexOf("if (comboDeck(e)) {");
             check(cd > 0 && cd < home.indexOf("int rr = remapDeck(e);"), "inside Visor combos are checked before single button rules");
             String rp = read(new File(dir, "RemapPrefs.java"));
             check(rp.contains("ed.remove(ComboTable.PREF)") && rp.contains("liveCombos"), "RESET ALL REMAPS clears the combos, and the master switch turns them off");
             check(home.contains("stickVol.onMotion(") && home.contains("stickVol.onKey(e)") && ps.contains("stickVol.onMotion(") && ps.contains("stickVol.held()"), "stick volume is wired into Visor and the service");
-            check(ps.contains("sticksOn || stickVol.held()"), "the service asks for joystick events only while the menu is open or the hold key is down");
+            check(ps.contains("sticksOn || flySticks || stickVol.held()"), "the service asks for joystick events only while the menu is open or the hold key is down");
             check(ps.contains("InputDevice.SOURCE_TRACKBALL") && ps.contains("setSources(info, rest)"), "the service keeps a placeholder motion source so the feature set does not change when the hold key goes down, with a fallback");
             int sk = ps.indexOf("stickVol.onKey(e)");
             check(sk > 0 && sk < ps.indexOf("RemapLearnView lv = RemapLearnView.learning;"), "the service tracks the stick volume hold key before anything can return early");
@@ -76,8 +78,18 @@ final class Guards29 {
                     check(t.contains(c) && adb.contains(c), "setup-all.sh runs " + c + " and the adb doc lists it");
             }
             check(readme.contains("setup-all.sh") && readme.contains("docs/adb-commands.md"), "the README points to the script and to the adb doc");
+            File ia = new File(deck, "tools/install-all.sh");
+            check(ia.isFile(), "tools/install-all.sh exists");
+            if (ia.isFile()) {
+                String t = read(ia);
+                check(t.contains("valid_addr") && t.contains("valid_code") && t.contains("pairing failed three times"), "install-all.sh checks the addresses and the code and stops after three failed pairings");
+                int dis = t.indexOf("--disable-google-launcher --yes");
+                check(dis > 0 && t.lastIndexOf("\"$yn\" = YES", dis) > t.lastIndexOf("STEP 5 OF 5", dis), "install-all.sh only turns off the Google TV launcher after the user types YES, in step 5");
+                check(t.contains("\"$holder\" != \"$PKG\"") && !t.contains("> ~/") && !t.contains("GH_TOKEN >"), "install-all.sh skips the launcher step unless Visor holds Home and never writes the token to a file");
+                check(readme.contains("install-all.sh") && adb.contains("install-all.sh"), "the README and the adb doc describe install-all.sh");
+            }
             String pr = read(new File(dir, "PerfRunner.java"));
-            check(home.contains("PerfRunner.consider(") && ps.contains("PerfRunner.consider(") && pr.contains("TaskSource.kill(") && !pr.contains("forceStop"), "performance mode runs from Visor and from the service and only uses the background kill");
+            check(home.contains("PerfRunner.consider(") && ps.contains("PerfRunner.consider(") && pr.contains("Closer.all(") && pr.contains("Closer.one(") && !pr.contains("forceStop"), "performance mode runs from Visor and from the service and closes through the shared closer");
             check(read(new File(dir, "CcHost.java")).contains("PerfRunner.exitGame(") && CcModel.byId("q.exitgame") != null && CcModel.byId("d.perf") != null, "the control center has EXIT GAME and the performance mode toggle");
             check(DeckCmd.parse("exit_game") == DeckCmd.EXIT_GAME && home.contains("case DeckCmd.EXIT_GAME:"), "exit_game is handled");
             check(read(new File(dir, "PadTestView.java")).contains("PadOutline.") && !read(new File(dir, "PadTestView.java")).contains("ControllerModel.outline("), "the flat gamepad test draws the controller outlines");

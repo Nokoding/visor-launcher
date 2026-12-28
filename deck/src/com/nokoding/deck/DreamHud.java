@@ -15,6 +15,8 @@ final class DreamHud extends View {
     private static final int MARGIN = 72;
     // what to show
     boolean showClock = true, solidBackground, glide = true;
+    /** 2.23: the NOTE SCENE is up (cards and the filled clock): this block steps aside and comes back with its glide when the cards are gone. */
+    boolean suppress;
     int dimPct;
     boolean is24, seconds;
     String zoneId = "";
@@ -107,7 +109,7 @@ final class DreamHud extends View {
             dimP.setColor(((Math.round(Math.min(95, dimPct) * 2.55f)) << 24));
             c.drawRect(0, 0, w, h, dimP);
         }
-        if (!showClock || !sized || timeLen == 0) return;
+        if (!showClock || suppress || !sized || timeLen == 0) return;
         long elapsed = android.os.SystemClock.uptimeMillis() - startUptime;
         BurnIn.at(startSlot, elapsed, glide, frac);
         BurnIn.place(frac[0], frac[1], w, h, Math.round(blockW), Math.round(blockH), Math.round(Ui.px(MARGIN)), pos);

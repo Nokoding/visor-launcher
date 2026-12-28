@@ -12,7 +12,7 @@ final class DeckCmd {
 
     static final String EXTRA = "deck_cmd";
     static final int NONE = 0, RELOAD_PACKS = 1, RELOAD_ICONS = 2, OPEN_SETUP = 3, RESET_REMAP = 4, OPEN_INPUTS = 5,
-            RELOAD_WALLPAPERS = 6, PREVIEW_SAVER = 7, RESTORE_DISPLAY = 8, OPEN_TUTORIAL = 9, EXIT_GAME = 10, RELOAD_THEMES = 11;
+            RELOAD_WALLPAPERS = 6, PREVIEW_SAVER = 7, RESTORE_DISPLAY = 8, OPEN_TUTORIAL = 9, EXIT_GAME = 10, RELOAD_THEMES = 11, OPEN_UPDATES = 12, EXPORT_SETTINGS = 13, IMPORT_SETTINGS = 14;
     /**
      * 2.4: open_setup is how the PS overlay's OPEN SETUP row brings Deck forward with Setup open.
      * 2.6: reset_remap clears every button remap and turns the advanced switches off, even when
@@ -28,10 +28,13 @@ final class DeckCmd {
      * 2.9: open_tutorial opens Deck's tutorial, the same as Setup, SYSTEM, TUTORIAL.
      * 2.12: exit_game brings Deck to the front and closes the game performance mode remembers, the same as EXIT GAME in
      * the control center. It only closes background processes of one app, through the same call as KILL BACKGROUND.
+     * 2.36: open_updates opens Setup, UPDATES. It is how OK on the new version note gets there.
      * 2.17: reload_themes rescans the themes folder after a theme file was pushed with adb and says how many it found.
+     * 2.40: export_settings writes Deck's settings to files/backup, import_settings reads them back (docs/updates.md).
      */
     static final String[] NAMES = {"", "reload_packs", "reload_icons", "open_setup", "reset_remap", "open_inputs",
-            "reload_wallpapers", "preview_screensaver", "restore_display", "open_tutorial", "exit_game", "reload_themes"};
+            "reload_wallpapers", "preview_screensaver", "restore_display", "open_tutorial", "exit_game", "reload_themes", "open_updates",
+            "export_settings", "import_settings"};
 
     static int parse(Object extra) {
         if (!(extra instanceof String)) return NONE;

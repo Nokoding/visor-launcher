@@ -113,18 +113,4 @@ final class TaskSource {
             return false;
         }
     }
-
-    /** "RAM 640 OF 1400 MB FREE" from ActivityManager.MemoryInfo, or "NOT AVAILABLE". */
-    static String ramText(Context c) {
-        try {
-            ActivityManager am = (ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
-            ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
-            am.getMemoryInfo(mi);
-            long tot = mi.totalMem >> 20, av = mi.availMem >> 20;
-            return av + " OF " + tot + " MB FREE" + (mi.lowMemory ? "  LOW" : "");
-        } catch (Throwable t) {
-            return "NOT AVAILABLE";
-        }
-    }
-
 }

@@ -857,7 +857,7 @@ final class Tests27 {
         check(DeckCmd.parse("reload_wallpapers ") == DeckCmd.NONE && DeckCmd.parse("RELOAD_WALLPAPERS") == DeckCmd.NONE && DeckCmd.parse(" preview_screensaver") == DeckCmd.NONE
                 && DeckCmd.parse("reload_wallpapers;ls") == DeckCmd.NONE && DeckCmd.parse("reload_wallpaper") == DeckCmd.NONE && DeckCmd.parse("preview") == DeckCmd.NONE
                 && DeckCmd.parse("screensaver") == DeckCmd.NONE && DeckCmd.parse("start_screensaver") == DeckCmd.NONE, "near misses are ignored");
-        check(DeckCmd.NAMES.length == 12 && DeckCmd.NAMES[DeckCmd.RELOAD_WALLPAPERS].equals("reload_wallpapers") && DeckCmd.NAMES[DeckCmd.PREVIEW_SAVER].equals("preview_screensaver"), "the whitelist is twelve entries: the empty one and eleven names (2.8 added restore_display, 2.9 open_tutorial, 2.12 exit_game, 2.17 reload_themes)");
+        check(DeckCmd.NAMES.length == 15 && DeckCmd.NAMES[DeckCmd.RELOAD_WALLPAPERS].equals("reload_wallpapers") && DeckCmd.NAMES[DeckCmd.PREVIEW_SAVER].equals("preview_screensaver"), "the whitelist is fifteen entries: the empty one and fourteen names (2.8 added restore_display, 2.9 open_tutorial, 2.12 exit_game, 2.17 reload_themes, 2.36 open_updates, 2.40 export_settings and import_settings)");
         check(DeckCmd.parse("reload_packs") == DeckCmd.RELOAD_PACKS && DeckCmd.parse("reload_icons") == DeckCmd.RELOAD_ICONS && DeckCmd.parse("open_setup") == DeckCmd.OPEN_SETUP
                 && DeckCmd.parse("reset_remap") == DeckCmd.RESET_REMAP && DeckCmd.parse("open_inputs") == DeckCmd.OPEN_INPUTS, "the old five still work");
         check(DeckCmd.parse(Integer.valueOf(6)) == DeckCmd.NONE && DeckCmd.parse(new String[]{"reload_wallpapers"}) == DeckCmd.NONE, "non string values are ignored");

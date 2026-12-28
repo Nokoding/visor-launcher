@@ -1,6 +1,6 @@
 # Game profiles
 
-New in 2.8. A game profile lowers the picture resolution for one heavy app and puts it back when you are done. Setup, SYSTEM, GAME PROFILES.
+New in 2.8. A game profile lowers the picture resolution for one heavy app and puts it back when you are done. Setup, APPS AND GAMES, GAME PROFILES.
 
 ![A game profile with example values. A rendered preview, not a photo.](images/game-profile.webp)
 
@@ -43,7 +43,7 @@ PERCENT is 85, 75, 67 or 50. The display method reads the panel's own size and d
 
 ## Setting one up
 
-Setup, SYSTEM, GAME PROFILES, ADD A PROFILE, pick the app. Then:
+Setup, APPS AND GAMES, GAME PROFILES, ADD A PROFILE, pick the app. Then:
 
 - SCALE: 100, 85, 75, 67 or 50 percent, each shown with the size and density it gives.
 - METHOD: the four above.
@@ -81,8 +81,7 @@ or `adb shell am start -n com.nokoding.deck/.HomeActivity --es deck_cmd restore_
 - How the keep prompt looks and whether A and B reach it over a game through the overlay service.
 - That the display really comes back after Visor is killed. The marker is written first and read at the next start, but this was only read through, never run.
 
-## Game bundle and method order (2.17)
-
+## Game bundle and method order
 **Bundle.** A profile now carries two more settings next to the scale:
 
 | Row | What it does |

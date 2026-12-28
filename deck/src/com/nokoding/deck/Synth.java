@@ -51,6 +51,8 @@ final class Synth {
                 tone(b, 45, 45, 880, 880, SINE, 0.40f);
                 end = tone(b, 90, 80, 660, 660, SINE, 0.40f);
                 break;
+            case SoundMap.SLIDER_UP:
+            case SoundMap.SLIDER_DOWN:
             case SoundMap.TOGGLE: end = tone(b, 0, 22, 1000, 1150, SQ, 0.20f); break;
             case SoundMap.PACK_LOADED:
                 tone(b, 0, 220, 660, 660, SINE, 0.25f);
@@ -80,6 +82,22 @@ final class Synth {
                 // and back in: falling, a bit shorter
                 tone(b, 0, 70, 2400, 600, SINE, 0.34f);
                 end = tone(b, 0, 60, 4000, 1200, TRI, 0.06f);
+                break;
+            case SoundMap.NOTE:
+                // 2.23 a new notification: two soft rising notes, a bright top
+                tone(b, 0, 90, 880, 880, SINE, 0.32f);
+                tone(b, 70, 150, 1320, 1320, SINE, 0.30f);
+                end = tone(b, 70, 150, 2640, 2640, TRI, 0.05f);
+                break;
+            case SoundMap.LISTEN_START:
+                // 2.38 the mic opens: two quick notes going up
+                tone(b, 0, 55, 700, 700, SINE, 0.34f);
+                end = tone(b, 60, 80, 1175, 1175, SINE, 0.34f);
+                break;
+            case SoundMap.LISTEN_STOP:
+                // and closes: the same two going down
+                tone(b, 0, 55, 1175, 1175, SINE, 0.34f);
+                end = tone(b, 60, 80, 700, 700, SINE, 0.34f);
                 break;
             default: end = tone(b, 0, 30, 1000, 1000, SINE, 0.3f); break;
         }

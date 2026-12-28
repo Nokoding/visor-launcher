@@ -145,7 +145,7 @@ final class RemapLearnView extends TestScreen {
                     host.testFx(SoundMap.ERROR);
                     note = !learn.any() ? "PRESS A BUTTON FIRST."
                             : (RemapKey.protectedKey(learn.key) ? RemapKey.protectedReason(learn.key)
-                            : "THIS ONE LIVES IN ADVANCED REMAP. OPEN IT FROM THE BOTTOM OF THE REMAP TAB.");
+                            : "THIS ONE LIVES IN ADVANCED REMAP. IT IS IN SETUP → CONTROLS → ADVANCED.");
                 }
                 break;
             default:
@@ -191,7 +191,7 @@ final class RemapLearnView extends TestScreen {
         small.setColor(t.dim);
         if (PsService.live == null) {
             c.drawText("THE OVERLAY SERVICE IS OFF, SO ONLY VISOR CAN SEE THE KEY. TURN IT ON FROM A PHONE:  bash enable-ps-overlay.sh TVIP:PORT on", 96, 930, small);
-            c.drawText("THE BY HAND COMMANDS ARE IN SETUP, PAD, SHOW ENABLE COMMANDS (THE SAME ONES AS THE PS MENU OVER APPS).", 96, 960, small);
+            c.drawText("THE BY HAND COMMANDS ARE IN SETUP → CONTROLS → ADVANCED → SHOW ENABLE COMMANDS (THE SAME ONES AS THE PS MENU OVER APPS).", 96, 960, small);
         }
         c.drawText("A BUTTON THAT NEVER SHOWS HERE IS KEPT BY THE BOX. NO APP CAN CATCH IT, SO NO REMAP CAN USE IT.", 96, 990, small);
     }

@@ -29,18 +29,13 @@ import android.os.Process;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
-import android.util.TypedValue;
-import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.InputEvent;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.PointerIcon;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
@@ -62,9 +57,11 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
 
     static final String STOCK_HOME = "com.google.android.apps.tv.launcherx";
     static final int Z_TOP = 0, Z_MAIN = 1, Z_DOCK = 2;
+    /** The top bar buttons, left to right. NOTIFICATIONS can be turned off (2.40). */
+    static final int TOP_NOTES = 0, TOP_NET = 1, TOP_SYS = 2;
     static final long LONG_MS = 550, TRAVEL_MS = 200, IDLE_MS = 120;
     static final int NONE = Integer.MIN_VALUE;
-    static final int T_LOOK = 0, T_MOTION = 1, T_ANIM = 2, T_SOUND = 3, T_PAD = 4, T_APPS = 5, T_SYSTEM = 6, T_REMAP = 7;
+    static final int T_CONTROLS = 0, T_APPS = 1, T_SYSTEM = 2;   // 2.36: the tabs of SetupMap.TOPS
 
     // wheel geometry (design px)
     static final float WCX = 960, WCY = 470, CW = 560, CH = 315, WR = 860, STEP = 26f;
@@ -174,7 +171,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
     HudView hud;
     StatsView stats;
     HudText focusLabel, status, clock, clock2v, date, title, sub, empty;
-    Chip netBtn, sysBtn;
+    Chip netBtn, sysBtn, notesBtn;
     final ArrayList<Chip> dock = new ArrayList<>();
     final TileView[] slots = new TileView[SLOTS];
     final ArrayList<TileView> gridTiles = new ArrayList<>();
@@ -183,7 +180,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
 
     // state
     ArrayList<AppStore.App> list = new ArrayList<>();
-    int zone = Z_MAIN, mainIdx, wheelTarget, topIdx, dockIdx, gridFirstRow = -1;
+    int zone = Z_MAIN, mainIdx, wheelTarget, topIdx = TOP_NET, dockIdx, gridFirstRow = -1;
     Spring wheelPos, tiltX, tiltY, gridScroll, offX, offY;
     final PanModel pan = new PanModel();
     private final RectF tr = new RectF(), cur = new RectF(), from = new RectF();
@@ -219,6 +216,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
     private Panel wallStatPanel;
     // 2.7 screensaver preview inside Deck (the real one is DeckDream)
     private DreamRoot preview;
+    private boolean previewFromTests;   // 2.36: DREAM NOTE TEST goes back to TESTS
     private boolean saverPageMissing;
     private ActivityManager am;
     private BroadcastReceiver pkgReceiver;
@@ -230,7 +228,11 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         prefs = getSharedPreferences("deck", MODE_PRIVATE);
+        TutorialModel.airPlay(AirControl.available(this));
+        InputWatch.init(prefs);
         installCrashGuard(prefs);
+        // 2.29: the LINK LOG notes why this process started, and LINK KEEP ALIVE looks at the settings (opening Deck is a start path too)
+        try { LinkLog.processStart(this, "HOME SCREEN"); LinkKeep.get(this).request("home screen opened"); } catch (Throwable ignored) {}
         earlyCmd(getIntent());
         // 2.8: a game profile left the display changed (Deck was killed): undo it before anything else
         try { ProfileRunner.get(this).startupRestore(); } catch (Throwable ignored) {}
@@ -244,6 +246,8 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
             showSafeMode();
             return;
         }
+        UpdateService.get(this).keepApk();   // 2.40: one previous APK stays for ROLL BACK
+        AdbAutoConnect.onStart(this);   // 2.36: reconnect Deck's own adb client if it has paired before, off this thread
         readSettings();
         remapInit();
         Ui.loadFonts(getAssets());
@@ -263,12 +267,14 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
             wallDir = ext2 == null ? null : new File(ext2, "wallpapers");
             ControllerDraw.modelsDir = ext2 == null ? null : new File(ext2, "models");
             if (ControllerDraw.modelsDir != null) ControllerDraw.modelsDir.mkdirs();   // 2.17: so adb push has a folder
+            PackHost.get(this).fixModels();   // 2.26: the gyro test reads the active preset's models, if it has any
             final android.content.res.AssetManager am = getAssets();
             ModelObj.bundled = name -> am.open("models/" + name);   // 2.18: the models that ship in the app
         } catch (Throwable t) {
             wallDir = null;
         }
         wallStore = new PrefStore(prefs);
+        PackHost.listener = this::packsChanged;   // 2.26: a phone switched the preset
         icons.iconPack = iconPack;
         icons.overrideOff = new HashSet<>(OrderList.splitSet(prefs.getString("iconOff", "")));
         IconCache.originalMode = prefs.getInt("iconMode", 0) == 1;
@@ -320,6 +326,13 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
             wallReleased = false;
             applyWallpaper();
         }
+        // 2.33: a picture of the screensaver is waiting (CROSS FADE): it covers Deck and fades away. 2.32: the screensaver faded to black and woke, so Deck fades in.
+        try {
+            if (root != null && preview == null) {
+                long nowMs = SystemClock.uptimeMillis();
+                if (!beginShot(DreamShot.claim(nowMs)) && DreamHandoff.claim(nowMs)) beginHomeFade();
+            }
+        } catch (Throwable ignored) {}
         // 2.4: the PS overlay records launches too, so pick up its writes
         try { recents = Recents.load(prefs.getString("recents", "")); } catch (Throwable ignored) {}
         refresh(false);
@@ -330,7 +343,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
     private final Runnable soundInit = () -> {
         if (destroyed || sounds == null) return;
         sounds.ensure();
-        installZips(false, () -> {});
+        installZips(false, false, () -> {});
         installIconZips(false);
         installWallpaperZips(false);
     };
@@ -387,13 +400,17 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
     /**
      * Unpacks new zips on the worker thread, then reloads the current pack if needed.
      * pick = true (from deck_cmd): if exactly one new pack came in, switch to it.
+     * 2.42: ask = true (the person asked for a reload): a pack that needs its sounds matched opens the review.
      */
-    private void installZips(final boolean pick, final Runnable after) {
+    private void installZips(final boolean pick, final boolean ask, final Runnable after) {
         if (work == null || sounds == null) return;
         try {
             work.execute(() -> {
                 ArrayList<PackZip.Result> rs = null;
                 try { rs = sounds.installZips(); } catch (Throwable ignored) {}
+                ArrayList<String> w = null;
+                try { w = SmartPacks.waiting(sounds.packsDir()); } catch (Throwable ignored) {}
+                final ArrayList<String> waiting = w == null ? new ArrayList<String>() : w;
                 final ArrayList<PackZip.Result> res = rs == null ? new ArrayList<PackZip.Result>() : rs;
                 h.post(() -> {
                     if (destroyed || sounds == null) return;
@@ -425,6 +442,12 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
                     }
                     if (reloadCurrent || !packName.equals(sounds.pack) || pick) sounds.loadPack(packName, pick || okN > 0);
                     after.run();
+                    // 2.42: the new pack first, else the first one still waiting
+                    String match = only != null && waiting.contains(only) ? only : null;
+                    if (ask && match == null && !waiting.isEmpty()) match = waiting.get(0);
+                    if (match == null) return;
+                    if (ask && root != null && test == null && !ccUp()) openSoundMatch(match);
+                    else toast("Sound pack " + match + " needs its sounds matched. Open Install pack.");
                 });
             });
         } catch (Throwable t) {
@@ -432,11 +455,37 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         }
     }
 
+    /** 2.47: Deck's home while it is in front, for the PS menu service and the casting bridge. */
+    @android.annotation.SuppressLint("StaticFieldLeak")
+    static HomeActivity front;
+    /** 2.53: a paired phone asked for the ADB LAB to be opened. It only opens the screen. */
+    static boolean wantAdbLab;
+
     @Override
     protected void onResume() {
         super.onResume();
         if (safeMode) return;
         resumed = true;
+        front = this;
+        if (PsService.live != null) PsService.live.homeResumed();
+        musicIdle = SystemClock.uptimeMillis();   // 2.49
+        h.removeCallbacks(musicAfter);
+        h.postDelayed(musicAfter, 5000);
+        h.post(this::showWifiAsk);
+        // 2.33: if Deck was only paused (not stopped) behind the screensaver, onStart did not run, so the picture is claimed here
+        try { if (root != null && preview == null && !shotRun.active() && DreamShot.pending()) beginShot(DreamShot.claim(SystemClock.uptimeMillis())); } catch (Throwable ignored) {}
+        try {   // 2.31 software dim: inside Deck the layer is Deck's own when the overlay service is off
+            DimHub dh = DimHub.get(this);
+            if (!dh.started()) dh.start();
+            if (dimDeck == null) dimDeck = new DimInDeck(this);
+            dh.attachDeck(dimDeck);
+            dh.onScreen(true);
+            dimIn.load(dh, stickVol.holdKey);
+            dh.deckListener = this::loadTouchVol;
+            dh.offerListener = () -> openNightTest(true);
+        } catch (Throwable ignored) {}
+        NoteHub.get(this).homeBadge = this::updateNoteBadge;
+        updateNoteBadge();   // 2.28: a held PS menu key over a toast opens the control center here
         if (prefs != null) PerfRunner.bundleHome(this, prefs);   // 2.17: a game profile's volume goes back when you return to Deck
         refreshFormats();
         h.removeCallbacks(clockTick);
@@ -450,11 +499,116 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         h.postDelayed(stable, 15000);
         syncFromPrefs();
         if (!offerScheduled) { offerScheduled = true; h.postDelayed(this::maybeOfferTutorial, 2500); }
+        syncMode(null);   // 2.23: the overlay service saw the last key while another app was in front
         updateGyro();
         updatePad();
         refreshRecents();
         if (test != null) test.resume();
         ProfileRunner.get(this).setDeckUi(profileUi);
+        CodeBoard.home(this, codeScreen);   // 2.46: a waiting AirPlay code shows in full here
+        askForCode();
+        UpdateService.get(this).onHome(true);   // 2.25: a due update check, and a ready update
+        if (wantAdbLab) {   // 2.53
+            wantAdbLab = false;
+            h.postDelayed(() -> { if (resumed && root != null && test == null && preview == null) openAdbHome(null); }, 300);
+        }
+    }
+
+    /** 2.46: one OVERSCAN slider of CASTING, ADVANCED, in percent. */
+    private void overscanRow(Panel p, Panel.Row unset, String key) {
+        final Panel.Row row = p.add(unset.slider(AirMath.OVER_MIN, AirMath.OVER_MAX, 1,
+                AirMath.clampOver(prefs.getInt(key, AirMath.OVER_NORMAL))));
+        row.change(() -> {
+            prefs.edit().putInt(key, AirMath.clampOver(row.val)).apply();
+            AirControl.sync(this, prefs);
+        });
+    }
+
+    private boolean codePushed;
+
+    /** 2.46: the full AirPlay code screen on Deck's home. */
+    private final CodeBoard.Spot codeScreen = new CodeBoard.Spot() {
+        private CodeView view;
+
+        @Override
+        public boolean show(String digits, String who) {
+            if (root == null) return false;
+            if (view == null || view.leavingNow() || view.getParent() != root) {
+                drop();
+                view = new CodeView(HomeActivity.this, true);
+                root.put(view, 0, 0, 1920, 1080);
+            }
+            view.bringToFront();
+            view.present(digits, who, false, prefs.getBoolean("reduce", false));
+            return true;
+        }
+
+        @Override
+        public void hide() {
+            final CodeView v = view;
+            if (v != null) v.leave(() -> {
+                if (view == v) drop();
+            });
+        }
+
+        private void drop() {
+            if (view != null && view.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) view.getParent()).removeView(view);
+            view = null;
+        }
+
+        @Override
+        public void armed(boolean on) {
+        }
+
+        @Override
+        public void finishAnimation() {
+            if (view != null) view.finishAnimation();
+        }
+    };
+
+    /** A code asked while Deck's main process was not there to hear it: the receiver says it again. */
+    // ------------------------------------------------------------------ 2.46 TYPE A NAME
+
+    private NameBox nameBox;
+
+    private void typeName() {
+        if (root == null || nameBox != null) return;
+        nameBox = new NameBox(this, AirControl.name(prefs), reduce, typed -> {
+            nameBox = null;
+            String n = AirConfig.typedName(typed);
+            if (n == null || destroyed) return;
+            prefs.edit().putString(AirConfig.P_NAME, n).apply();
+            AirControl.sync(this, prefs);   // the receivers start again under the new name
+            h.post(() -> { if (!destroyed && panel != null) openSetup(SetupMap.CASTING, "TYPE A NAME"); });
+        });
+        root.addView(nameBox, new Abs.LP(0, 0, Ui.W, Ui.H));
+    }
+
+    /** 2.47: the password of the Wi Fi network picked in the control center. */
+    void showWifiAsk() {
+        if (root == null || nameBox != null || safeMode) return;
+        final String[] ask = WifiHost.takeAsk();
+        if (ask != null) wifiBox(ask[0], ask[1], "PASSWORD FOR " + ask[0]);
+    }
+
+    private void wifiBox(String ssid, String type, String title) {
+        InputWatch.secret = true;
+        nameBox = NameBox.password(this, title, reduce, typed -> {
+            nameBox = null;
+            InputWatch.secret = false;
+            if (typed == null || destroyed) return;
+            if (!WifiPlan.passwordOk(typed)) {
+                h.postDelayed(() -> { if (!destroyed && nameBox == null) wifiBox(ssid, type, "A PASSWORD HAS 8 TO 63 CHARACTERS"); }, 200);
+                return;
+            }
+            toast("SWITCHING TO " + ssid);
+            WifiHost.join(this, ssid, type, typed, this::toast, () -> startFirst(new Intent(Settings.ACTION_WIFI_SETTINGS), new Intent(Settings.ACTION_SETTINGS)));
+        });
+        root.addView(nameBox, new Abs.LP(0, 0, Ui.W, Ui.H));
+    }
+
+    private void askForCode() {
+        AirControl.event(this, AirControl.EVENT_ASK, null);
     }
 
     /** 2.8: the control center in the PS overlay writes some switches to prefs while another app is in front. */
@@ -464,23 +618,36 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
             if (g != gyroOn) { gyroOn = g; }
             boolean rd = prefs.getBoolean("reduce", false);
             if (rd != reduce) { reduce = rd; applyEffects(); }
+            RemoteBar.load(prefs);
+            applyRemoteUi();
             if (sounds != null) sounds.mute = prefs.getBoolean("mute", false);
             loadTouchVol();
+            AirControl.sync(this, prefs);   // 2.44: ALWAYS ON comes back here if Android stopped the receiver
         } catch (Throwable ignored) {}
     }
 
     @Override
     protected void onPause() {
+        if (front == this) front = null;
+        showHeldMirror(0);
         ProfileRunner.get(this).setDeckUi(null);
         stickVol.release();   // the up of a held key goes to whatever comes to the front
+        try { DimHub dh = DimHub.get(this); dimIn.release(dh); if (dimDeck != null) dh.detachDeck(dimDeck); dh.deckListener = null; dh.offerListener = null; } catch (Throwable ignored) {}
+        NoteHub.get(this).homeBadge = null;
+        CodeBoard.homeGone(codeScreen);
+        if (nameBox != null) nameBox.close(null);
         super.onPause();
         if (safeMode) return;
         resumed = false;
+        finishHomeFade();   // 2.32
+        finishShot();   // 2.33
+        UpdateService.get(this).onHome(false);   // 2.25: a game or video may be in front now, so no install by itself
         if (preview != null) stopPreview(false);
         if (wall != null) wall.setRunning(false);
         h.removeCallbacks(clockTick);
         h.removeCallbacks(statusTick);
         h.removeCallbacks(statsTick);
+        h.removeCallbacks(musicAfter);
         h.removeCallbacks(stable);
         h.removeCallbacks(navRepeat);
         navDx = 0;
@@ -509,6 +676,9 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
     @Override
     protected void onDestroy() {
         destroyed = true;
+        try { if (dimDeck != null) DimHub.get(this).forgetDeck(dimDeck); } catch (Throwable ignored) {}   // 2.47
+        try { finishShot(); } catch (Throwable ignored) {}   // 2.33
+        PackHost.listener = null;
         h.removeCallbacksAndMessages(null);
         try { if (remapListener != null) prefs.unregisterOnSharedPreferenceChangeListener(remapListener); } catch (Throwable ignored) {}
         if (!safeMode) {
@@ -550,6 +720,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
 
     /** Close the quick menu and any panel, put focus back on the apps. */
     private void goTopLevel() {
+        if (nameBox != null) nameBox.close(null);
         if (preview != null) stopPreview(false);
         if (test != null) removeTest();
         if (quick != null) closeQuick(false);
@@ -570,7 +741,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         try { intent.removeExtra(DeckCmd.EXTRA); } catch (Throwable ignored) {}
         switch (cmd) {
             case DeckCmd.RELOAD_PACKS:
-                if (sounds != null) { sounds.ensure(); installZips(true, () -> {}); }
+                if (sounds != null) { sounds.ensure(); installZips(true, true, () -> {}); }
                 return true;
             case DeckCmd.RELOAD_ICONS:
                 installIconZips(true);
@@ -583,7 +754,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
                 return true;
             case DeckCmd.RELOAD_THEMES:
                 // 2.17: a theme file was pushed with adb; nothing is applied until it is loaded in the theme editor
-                toast(ThemeStore.list(themesDir()).size() + " theme files found. Load one in Setup, LOOK, THEME EDITOR.");
+                toast(ThemeStore.list(themesDir()).size() + " theme files found. Load one in Setup → SYSTEM → LOOK → ADVANCED → THEME EDITOR.");
                 return true;
             case DeckCmd.RESTORE_DISPLAY:
                 return true;   // 2.8: handled by earlyCmd
@@ -619,7 +790,29 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
                 if (root == null) return true;
                 if (test != null) removeTest();
                 if (quick != null) closeQuick(false);
-                openSettings(T_LOOK, null);
+                openSettings(T_CONTROLS, null);
+                return true;
+            case DeckCmd.EXPORT_SETTINGS:
+                toast(UpdateService.get(this).exportSettings() ? "Settings saved to files/backup" : "Could not save the settings");
+                return true;
+            case DeckCmd.IMPORT_SETTINGS: {
+                // 2.40: after a reinstall, docs/updates.md
+                int got = UpdateService.get(this).importSettings();
+                if (got < 0) { toast("No settings file in files/backup"); return true; }
+                toast(got + " settings read. Visor restarts");
+                h.postDelayed(() -> {
+                    // a new process, so nothing keeps the old values
+                    startActivity(new Intent(this, HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+                    Process.killProcess(Process.myPid());
+                }, 1200);
+                return true;
+            }
+            case DeckCmd.OPEN_UPDATES:
+                // 2.36: OK on the new version note
+                if (root == null) return true;
+                if (test != null) removeTest();
+                if (quick != null) closeQuick(false);
+                openUpdates(null);
                 return true;
             default:
                 return false;
@@ -671,6 +864,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         saverMotion = prefs.getBoolean("saverMotion", true);
         saverStats = prefs.getBoolean("saverStats", false);
         reduce = prefs.getBoolean("reduce", false);
+        RemoteBar.load(prefs);   // 2.24 remote mode UI and remote menu key
         showHidden = prefs.getBoolean("showHidden", false);
         showAll = prefs.getBoolean("showAll", false);
         statsOn = prefs.getBoolean("stats", true);
@@ -814,6 +1008,9 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         root.put(focusLabel, 420, 62, 470, 48);
         status = new HudText(c, Ui.MONO, 17, HudText.RIGHT).dim();
         root.put(status, 880, 70, 410, 36);
+        notesBtn = new Chip(c);
+        notesBtn.setGlyph(Chip.G_BELL);
+        root.put(notesBtn, 1218, 59, 76, 58);
         netBtn = new Chip(c);
         netBtn.setGlyph(Chip.G_WIFI);
         root.put(netBtn, 1306, 59, 76, 58);
@@ -869,6 +1066,9 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         gridScroll = new Spring(engine, 200f, 1f, 0.3f);
         offX = new Spring(engine, 30f, 1f, 0.2f);
         offY = new Spring(engine, 30f, 1f, 0.2f);
+        notesBtn.focus = new Spring(engine, 300f, 0.7f, 0.002f);
+        notesBtn.setCameraDistance(camFor(Ui.px(76)));
+        applyHomeNotes(false);
         netBtn.focus = new Spring(engine, 300f, 0.7f, 0.002f);
         sysBtn.focus = new Spring(engine, 300f, 0.7f, 0.002f);
         netBtn.setCameraDistance(camFor(Ui.px(76)));
@@ -883,6 +1083,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         // The opaque panorama covers the screen, so skip the window background fill.
         try { getWindow().setBackgroundDrawable(null); } catch (Throwable ignored) {}
         hud.setMode(mode, glyphStyle, stickRight, false);
+        applyRemoteUi();
         applyCursorIcon();
         applyEffects();
         applyWallpaper();
@@ -1307,8 +1508,9 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         pan.update(dt);
         if (grid) applyGrid(d3, dt); else applyWheel(d3);
         boolean free = panel == null && quick == null;
-        applyChip(netBtn, zone == Z_TOP && topIdx == 0 && free, d3);
-        applyChip(sysBtn, zone == Z_TOP && topIdx == 1 && free, d3);
+        applyChip(notesBtn, zone == Z_TOP && topIdx == TOP_NOTES && free, d3);
+        applyChip(netBtn, zone == Z_TOP && topIdx == TOP_NET && free, d3);
+        applyChip(sysBtn, zone == Z_TOP && topIdx == TOP_SYS && free, d3);
         for (int i = 0; i < dock.size(); i++) applyChip(dock.get(i), zone == Z_DOCK && dockIdx == i && free, d3);
         // 2.3 text and flyout animations, all on this frame's time
         if (panel != null) panel.stepAnim(now);
@@ -1484,6 +1686,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
     /** Where the reticle should be, in root coordinates. */
     private boolean target(RectF out) {
         tRotX = 0; tRotY = 0; tCam = camFor(Ui.px(CW));
+        if (preview != null) return false;   // 2.21: the screensaver preview covers everything, so no reticle behind or over it
         float u = Ui.u;
         // 2.4.1: a full screen test, the quick menu (draws its own brackets) and a growing flyout own no reticle
         int owner = FrameGate.owner(test != null, quick != null, panel != null && !panel.closing, panel == null || panel.frameReady());
@@ -1518,7 +1721,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
                 return true;
             }
             case Z_TOP: {
-                chipRect(topIdx == 0 ? netBtn : sysBtn, out);
+                chipRect(topChip(topIdx), out);
                 frame.setCut(0.24f, 0.06f);
                 frame.setTag(null);
                 return true;
@@ -1639,7 +1842,17 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         engine.kick();
     }
 
+    /** 2.47: the Wi Fi button names the network while it has the focus. */
+    private String netLabel() {
+        if (!"WIFI".equals(link)) return "NETWORK";
+        WifiHost.refresh(this, () -> { if (!destroyed && root != null && zone == Z_TOP && topIdx == TOP_NET) focusChanged(false); });
+        String n = WifiHost.label(this);
+        if (WifiHost.CONNECTED.equals(n) || WifiHost.NOT_CONNECTED.equals(n)) return "NETWORK  WIFI " + n;
+        return "WIFI  " + (n.length() > 24 ? n.substring(0, n.offsetByCodePoints(0, n.codePointCount(0, 22))) + "..." : n);
+    }
+
     private void focusChanged(boolean animate) {
+        if (hud != null) hud.setRemoteCtx(zone == Z_TOP ? RemoteUi.C_TOP : (zone == Z_DOCK ? RemoteUi.C_DOCK : RemoteUi.C_HOME));
         if (root == null) return;
         long now = SystemClock.uptimeMillis();
         if (grid) {
@@ -1660,7 +1873,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
             Panel.Row r = panel.current();
             lbl = panel.focus == -1 && panel.hasTabs() ? panel.tabNames.get(panel.tab) : (r == null ? "" : r.label);
         } else if (zone == Z_TOP) {
-            lbl = topIdx == 0 ? "NETWORK" : "VISOR SETUP";
+            lbl = topIdx == TOP_NOTES ? "NOTIFICATIONS" : (topIdx == TOP_NET ? netLabel() : "VISOR SETUP");
         } else if (zone == Z_DOCK && dockIdx < dock.size()) {
             Chip c = dock.get(dockIdx);
             lbl = c.app != null ? c.app.label : c.label;
@@ -1699,13 +1912,26 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
 
     // ------------------------------------------------------------------ input mode
 
+    /**
+     * 2.23: the mode is whatever InputTrack says (the last device used, written by this window, by the overlay
+     * service's key filter and by the screensaver). This runs for the first press of every key, and from
+     * onResume, so a remote used while a game was in front is noticed the moment Deck comes back.
+     */
     private void trackInput(InputEvent e, int keyCode) {
         lastInput = SystemClock.uptimeMillis();
-        InputDevice dev = e.getDevice();
-        int devSrc = dev == null ? 0 : dev.getSources();
-        boolean virt = dev == null || dev.isVirtual();
-        boolean btn = keyCode != 0 && KeyEvent.isGamepadButton(keyCode);
-        setMode(InputMode.classify(e.getSource(), devSrc, btn, virt), dev);
+        syncMode(e == null ? null : e.getDevice());
+    }
+
+    /** Brings Deck's own mode in line with the shared last input tracker. */
+    private void syncMode(InputDevice dev) {
+        if (!InputTrack.seen() || hud == null) return;
+        int m = InputTrack.mode();
+        if (m == mode && (m != InputMode.GAMEPAD || (padId == InputTrack.padId() && glyphStyle == InputTrack.padStyle()))) return;
+        InputDevice d = dev;
+        if (m == InputMode.GAMEPAD && (d == null || d.getId() != InputTrack.deviceId())) {
+            try { d = InputDevice.getDevice(InputTrack.deviceId()); } catch (Throwable ignored) { d = null; }
+        }
+        setMode(m, d);
     }
 
     private void setMode(int m, InputDevice dev) {
@@ -1736,6 +1962,100 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         updateGyro();
         updatePad();
         fx(mode == InputMode.GAMEPAD ? SoundMap.MODE_GAMEPAD : SoundMap.MODE_REMOTE);
+        applyRemoteUi();
+    }
+
+    // ------------------------------------------------------------------ 2.24 remote mode UI
+
+    private final RemoteCcKey ccKey = new RemoteCcKey();
+    private long ccDown;
+    private final Runnable ccHold = new Runnable() {
+        @Override public void run() {
+            try { if (!destroyed && ccKey.due(SystemClock.uptimeMillis())) { KeyTrace.note(0, -1, 0, "", 0, true, "WINDOW", "HOLD TIME UP: CONTROL CENTER OPENS"); openCcFromRemote(); } } catch (Throwable ignored) {}
+        }
+    };
+
+    /** The focus frame and the HUD follow the remote UI: bold focus in remote mode, the old look otherwise. */
+    private void applyRemoteUi() {
+        if (frame == null || hud == null) return;
+        frame.setStrong(mode == InputMode.REMOTE && RemoteUi.enabled);
+        hud.invalidate();
+        if (panel != null) panel.invalidate();
+    }
+
+    /**
+     * 2.24: the chosen remote key opens the control center when it is held (REMOTE MENU KEY). Called for every key.
+     * @return true when this key up ended an opening hold, so the short press action must not run
+     */
+    private boolean remoteHold(KeyEvent e, boolean down, boolean first) {
+        int r = ccKey.onKeyEv(RemoteUi.menuKey, RemoteUi.learned, InputWatch.keyId(e), down, first, RemoteUi.live() && test == null && preview == null, SystemClock.uptimeMillis());
+        if (r == RemoteCcKey.ARM) { ccDown = e.getDownTime(); h.postDelayed(ccHold, RemoteCcKey.HOLD_MS + 10); InputWatch.trace(e, "WINDOW", "REMOTE MENU KEY HOLD TIMER STARTED"); }
+        else if (r == RemoteCcKey.DISARM) { h.removeCallbacks(ccHold); return ccKey.takeUpFired(); }
+        return false;
+    }
+
+    /** 2.28: the key is Menu, or the learned key of REMOTE MENU KEY (and the remote UI setting is on). */
+    private boolean menuLike(KeyEvent e, int code) {
+        if (code == KeyEvent.KEYCODE_MENU) return true;
+        return RemoteUi.enabled && RemoteCcKey.clamp(RemoteUi.menuKey) == RemoteCcKey.LEARNED && RemoteCcKey.matchesKey(RemoteUi.menuKey, RemoteUi.learned, InputWatch.keyId(e));
+    }
+
+    /** 2.28: a short press opens Setup (or closes it), a hold opens the control center (already done by remoteHold). */
+    private boolean menuKeyEvent(KeyEvent e, int code, boolean down) {
+        if (down) return true;
+        int a = RemoteMenuFlow.upAction(false, quick != null, panel != null && !panel.closing && "settings".equals(panel.kind));
+        InputWatch.trace(e, "WINDOW", a == RemoteMenuFlow.OPEN_SETUP ? "SHORT PRESS OPENS SETUP" : (a == RemoteMenuFlow.CLOSE_SETUP ? "SHORT PRESS CLOSES SETUP" : "SHORT PRESS LEAVES THE CONTROL CENTER FOR SETUP"));
+        if (a == RemoteMenuFlow.QUICK_TO_SETUP) { closeQuick(false); openSettings(T_CONTROLS, null); }
+        else if (a == RemoteMenuFlow.CLOSE_SETUP) closePanel();
+        else if (a == RemoteMenuFlow.OPEN_SETUP) openSettings(T_CONTROLS, null);
+        return true;
+    }
+
+    // ------------------------------------------------------------------ 2.40 the NOTIFICATIONS button on home
+
+    private boolean homeNotesOn = true;
+
+    private Chip topChip(int i) { return i == TOP_NOTES ? notesBtn : (i == TOP_NET ? netBtn : sysBtn); }
+
+    /** Setup, SYSTEM, NOTIFICATIONS, HOME NOTES BUTTON. The button fades in and out. */
+    private void applyHomeNotes(boolean animate) {
+        homeNotesOn = prefs.getBoolean("homeNotes", true);
+        if (notesBtn == null) return;
+        // the status words give the button its room
+        root.put(status, 880, 70, homeNotesOn ? 326 : 410, 36);
+        notesBtn.animate().cancel();
+        boolean move = animate && !reduce;
+        if (homeNotesOn) {
+            notesBtn.setVisibility(View.VISIBLE);
+            if (move) { notesBtn.setAlpha(0f); notesBtn.animate().alpha(1f).setDuration(220).withEndAction(null); }
+            else notesBtn.setAlpha(1f);
+        } else {
+            if (zone == Z_TOP && topIdx == TOP_NOTES) topIdx = TOP_NET;
+            final Chip b = notesBtn;
+            if (move) b.animate().alpha(0f).setDuration(220).withEndAction(() -> b.setVisibility(View.GONE));
+            else b.setVisibility(View.GONE);
+        }
+    }
+
+    /** The unread count on the button. */
+    private void updateNoteBadge() {
+        if (notesBtn != null) notesBtn.setBadge(NoteHub.get(this).unreadCount(), reduce);
+    }
+
+    /** OK on the button: the same list a held expand key opens. */
+    private void openNotesList() {
+        if (test != null || preview != null || keepView != null) return;
+        if (PsService.live != null) { PsService.live.openNotes(); return; }   // 2.47: one control center, the service's
+        openQuick();
+        if (quick == null) return;
+        quick.gotoSection(CcModel.NOTES);
+        NoteHub.get(this).markAllRead();
+        focusChanged(true);
+    }
+
+    private void openCcFromRemote() {
+        if (test != null || preview != null || keepView != null) return;
+        toggleQuick(ccKey.holding() ? ccDown : 0);
     }
 
     private void updateGyro() {
@@ -1857,6 +2177,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
 
     private void enterPointer(InputDevice dev) {
         lastInput = SystemClock.uptimeMillis();
+        InputWatch.pointer(dev, lastInput);
         if (mode != InputMode.POINTER) setMode(InputMode.POINTER, dev);
     }
 
@@ -1928,7 +2249,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
     private boolean hoverAt(float x, float y) {
         if (quick != null) {
             int r = quick.hit(x, y);
-            if (r >= 0 && quick.focusRow(r)) { sounds.play(SoundMap.MOVE); focusChanged(true); }
+            if (r >= 0 && !noteFlyUp() && quick.focusRow(r)) { sounds.play(SoundMap.MOVE); focusChanged(true); }
             return r >= 0 || r == -2;
         }
         if (panel != null && !panel.closing) {
@@ -1939,8 +2260,9 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
             }
             return r == -2;
         }
-        if (inside(netBtn, x, y)) { pointerFocus(Z_TOP, 0); return true; }
-        if (inside(sysBtn, x, y)) { pointerFocus(Z_TOP, 1); return true; }
+        if (homeNotesOn && inside(notesBtn, x, y)) { pointerFocus(Z_TOP, TOP_NOTES); return true; }
+        if (inside(netBtn, x, y)) { pointerFocus(Z_TOP, TOP_NET); return true; }
+        if (inside(sysBtn, x, y)) { pointerFocus(Z_TOP, TOP_SYS); return true; }
         for (int i = 0; i < dock.size(); i++) if (inside(dock.get(i), x, y)) { pointerFocus(Z_DOCK, i); return true; }
         if (list.isEmpty()) return false;
         float u = Ui.u;
@@ -1979,7 +2301,8 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
     private void pointerClick(float x, float y) {
         if (quick != null) {
             int r = quick.hit(x, y);
-            if (r >= 0) { quick.focusRow(r); click(); }
+            if (noteFlyUp()) NoteHub.peek().listCancel();   // 2.47
+            else if (r >= 0) { quick.focusRow(r); click(); }
             else if (r <= -QuickMenu.TAB_HIT) { if (quick.tabClick(-(r + QuickMenu.TAB_HIT))) { fx(SoundMap.TOGGLE); focusChanged(true); } }
             else if (r == -1) closeQuick(true);
             return;
@@ -2013,7 +2336,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
     }
 
     private void pointerScroll(int dir) {
-        if (quick != null) { quickNav(0, dir); return; }
+        if (quick != null) { quickStep(dir); return; }
         if (panel != null && !panel.closing) {
             if (panel.move(dir)) { sounds.play(SoundMap.MOVE); focusChanged(true); } else if (panel.scrollBy(dir)) focusChanged(true);
             return;
@@ -2061,18 +2384,87 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
 
     // ------------------------------------------------------------------ keys
 
+    // ------------------------------------------------------------------ 2.40 the emergency key
+
+    private final SafeChord safeChord = new SafeChord();
+    private final Runnable safeChordDue = () -> { if (safeChord.due(SystemClock.uptimeMillis())) openSafeMenu(false); };
+
+    private void safeKey(KeyEvent e) {
+        try {
+            long now = e.getEventTime();
+            boolean was = safeChord.armed(), taps = false;
+            if (e.getAction() == KeyEvent.ACTION_DOWN) taps = safeChord.down(e.getKeyCode(), e.getRepeatCount(), now);
+            else if (e.getAction() == KeyEvent.ACTION_UP) safeChord.up(e.getKeyCode(), now);
+            if (safeChord.armed() != was) {
+                h.removeCallbacks(safeChordDue);
+                if (safeChord.armed()) h.postDelayed(safeChordDue, SafeChord.HOLD_MS + 50);
+            }
+            if (taps) openSafeMenu(false);
+        } catch (Throwable ignored) {}
+    }
+
+    private void openSafeMenu(boolean rollback) {
+        safeChord.reset();
+        try {
+            startActivity(new Intent(this, SafeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(SafeActivity.EXTRA_ROLLBACK, rollback));
+        } catch (Throwable t) {
+            toast("Could not open the safe menu");
+        }
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        safeKey(e);   // 2.40: the emergency key, before anything can take the key
+        musicIdle = SystemClock.uptimeMillis();   // 2.49
         if (safeMode) {
             int k = e.getKeyCode();
-            if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE) return true;
+            if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE) {
+                if (e.getAction() == KeyEvent.ACTION_UP && safeMenu != null) safeMenu.back();
+                return true;
+            }
             return super.dispatchKeyEvent(e);
         }
         if (root == null) return super.dispatchKeyEvent(e);
         stickVol.onKey(e);   // 2.10 stick volume: tracks the hold key before any screen can use the key, never takes it
-        if (preview != null) {
-            if (preview.wakeKey(e)) stopPreview(true);
+        boolean dimTake = false;
+        try {   // 2.31 software dim: any key is someone being there, and the R1 hold gesture (R1 itself is never taken here, see the shoulder case)
+            DimHub dh = DimHub.get(this);
+            dh.activity();
+            if (dimIn.enabled()) dimTake = dimIn.onKey(dh, e);
+        } catch (Throwable ignored) {}
+        if (dimTake && test == null && preview == null) return true;
+        InputWatch.trace(e, "WINDOW", "SAW" + (test != null ? " (A TEST SCREEN IS OPEN)" : ""));
+        // 2.23: every key says which device is in use, before any screen, test, remap or preview can take the key
+        InputWatch.key(e, SystemClock.uptimeMillis());
+        if (CodeBoard.key(e, true)) return true;   // 2.46: the AirPlay code screen takes Back, Down, OK and the arrows
+        // 2.47: a note's flyout over the in-window control center's list has the keys (with the service off)
+        NoteHub listHub = NoteHub.peek();
+        if (quick != null && listHub != null && listHub.listKey(e, InputWatch.padKey(e))) return true;
+        if (quick != null) {   // 2.47: OK on a tile with a hold acts on release
+            int held = quick.holdKey(e.getKeyCode(), e.getAction() == KeyEvent.ACTION_DOWN, e.getRepeatCount());
+            if (held == QuickMenu.KEY_TAP) { fx(SoundMap.SELECT); quick.ok(); focusChanged(true); }
+            if (held != QuickMenu.KEY_NOT) return true;
+        }
+        if (nameBox != null) {   // 2.46: the text field and the keyboard have every key but Back
+            if (!NameBox.cancels(e.getKeyCode())) return super.dispatchKeyEvent(e);
+            if (e.getAction() == KeyEvent.ACTION_UP) nameBox.close(null);
             return true;
+        }
+        if (preview != null) {
+            // 2.32: a card in the preview takes its keys first (the same rule as the real screensaver), then the key plays the exit
+            NoteHub pnh = NoteHub.peek();
+            if (pnh != null && !preview.leaving() && PsService.live == null && pnh.dreamUp && pnh.onKey(e, InputWatch.padKey(e), true, true)) return true;
+            if (preview.musicKey(e)) return true;   // 2.49
+            if (preview.wakeKey(e)) preview.requestWake(DreamExitPlan.fresh(e.getAction() == KeyEvent.ACTION_DOWN, e.getRepeatCount()));
+            return true;
+        }
+        // 2.32: a fresh key press finishes a running fade at once (the fade in after the screensaver, a test screen fading in or out), then the key applies.
+        // A release does not: the key that woke the screensaver or opened the test is still going up.
+        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+            if (homeFade.active()) finishHomeFade();
+            if (shotRun.active()) finishShot();   // 2.33
+            if (testOut != null) dropTestOut();
+            if (testUnder != null) dropUnder();
         }
         if (test != null) {
             int k = e.getKeyCode();
@@ -2087,9 +2479,9 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         // 2.6 button remap: the rules decide first. A taken button never reaches the code below, a swapped one
         // goes on as the key it is read as (inside Deck only). Any error here lets the key through untouched.
         try {
-            if (comboDeck(e)) return true;
+            if (comboDeck(e)) { InputWatch.trace(e, "WINDOW", "TAKEN BY A REMAP COMBO"); return true; }
             int rr = remapDeck(e);
-            if (rr == 1) return true;
+            if (rr == 1) { InputWatch.trace(e, "WINDOW", "TAKEN BY A REMAP RULE"); return true; }
             if (rr == 2 && remapSwapped != null) e = remapSwapped;
         } catch (Throwable t) {
             if (remapGate != null) remapGate.reset();
@@ -2111,16 +2503,24 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
             if (first) finishAnims();
             if (first) trackInput(e, code);
             else lastInput = SystemClock.uptimeMillis();
+            if (remoteHold(e, down, first)) { InputWatch.trace(e, "WINDOW", "END OF A HOLD, NOTHING MORE"); return true; }   // 2.24
+            if (menuLike(e, code)) return menuKeyEvent(e, code, down);   // 2.28: Menu and the learned key
+            int tabStep = RemoteUi.tabStep(code);
+            if (tabStep != 0 && RemoteUi.live()) {
+                // 2.24: Channel and Page keys switch sections (Setup, control center) or jump a few apps
+                if (down) shoulder(tabStep);
+                return true;
+            }
             if (down && e.getRepeatCount() > 0) keyHeld = true;
             if (!down) keyHeld = false;
             if (code == KeyEvent.KEYCODE_BUTTON_MODE) {
                 // PS button on a DualSense. Some boxes swallow it; Setup shows whether it ever arrived.
                 if (!psSeen) { psSeen = true; prefs.edit().putBoolean("psSeen", true).apply(); }
-                if (first) { if (quick != null) closeQuick(true); else openQuick(); }
+                if (first) { InputWatch.trace(e, "WINDOW", "BUTTON_MODE OPENS THE CONTROL CENTER ON PRESS (DEVICE KIND " + (InputWatch.padKey(e) ? "PAD" : "REMOTE") + ")"); toggleQuick(e.getDownTime()); }
                 return true;
             }
             if (quick != null && (code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_BUTTON_START)) {
-                if (!down) { closeQuick(false); openSettings(T_LOOK, null); }
+                if (!down) { closeQuick(false); openSettings(T_CONTROLS, null); }
                 return true;
             }
             switch (code) {
@@ -2143,7 +2543,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
                 case KeyEvent.KEYCODE_BUTTON_START:
                     if (!down) {
                         if (panel != null && !panel.closing && "settings".equals(panel.kind)) closePanel();
-                        else openSettings(T_LOOK, null);
+                        else openSettings(T_CONTROLS, null);
                     }
                     return true;
                 case KeyEvent.KEYCODE_BUTTON_X:
@@ -2154,6 +2554,12 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
                     return true;
                 case KeyEvent.KEYCODE_BUTTON_L1:
                 case KeyEvent.KEYCODE_BUTTON_R1:
+                    // 2.31: when this key is the brightness hold key, the shoulder switch waits for the key to come up, and only happens if
+                    // no brightness gesture (stick or R3) was made meanwhile. R1 alone still switches, just on release.
+                    if (dimIn.stickOwned() && dimIn.holdKey() == code) {
+                        if (dimIn.tap) shoulder(code == KeyEvent.KEYCODE_BUTTON_L1 ? -1 : 1);
+                        return true;
+                    }
                     if (down) shoulder(code == KeyEvent.KEYCODE_BUTTON_L1 ? -1 : 1);
                     return true;
                 case KeyEvent.KEYCODE_BUTTON_SELECT:
@@ -2187,12 +2593,24 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
 
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent e) {
-        if (safeMode || root == null) return super.dispatchGenericMotionEvent(e);
+        if (safeMode || root == null || nameBox != null) return super.dispatchGenericMotionEvent(e);
+        if (quick == null && ccUp() && InputMode.has(e.getSource(), InputMode.SRC_JOYSTICK)) return true;   // 2.47: the sticks steer the menu on top
+        if (CodeBoard.showing() && InputMode.has(e.getSource(), InputMode.SRC_JOYSTICK)) {   // 2.46: the pad's D-pad or stick down dismisses the code
+            boolean pushed = e.getAxisValue(MotionEvent.AXIS_HAT_Y) > 0.5f || e.getAxisValue(MotionEvent.AXIS_Y) > 0.6f;
+            if (pushed && !codePushed) CodeBoard.stickDown();
+            codePushed = pushed;
+            return true;
+        }
         try { if (touchVol.enabled()) touchVol.onMotion(this, e); } catch (Throwable ignored) {}   // 2.8 touchpad volume
+        try {   // 2.31 software dim: a stick or pointer that really moves brings an idle dim back, and R1 plus the stick sets the brightness
+            DimHub dh = DimHub.get(this);
+            if (DimInput.significant(e)) { dh.activity(); musicIdle = SystemClock.uptimeMillis(); }
+            if (preview == null && test == null && dimIn.onMotion(dh, e)) return true;
+        } catch (Throwable ignored) {}
         // 2.10 stick volume: while the hold key is down the right stick spins the volume and does nothing else
         try { if (stickVol.held() && preview == null && test == null && stickVol.onMotion(this, e)) return true; } catch (Throwable ignored) {}
         if (preview != null) {
-            if (preview.wakeMotion(e)) stopPreview(true);
+            if (preview.wakeMotion(e)) preview.requestWake(false);
             return true;
         }
         if (test != null) {
@@ -2217,8 +2635,10 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
     public boolean dispatchTouchEvent(MotionEvent e) {
         if (safeMode || root == null) return super.dispatchTouchEvent(e);
         try { if (touchVol.enabled()) touchVol.onMotion(this, e); } catch (Throwable ignored) {}   // 2.8 touchpad volume
+        try { DimHub.get(this).activity(); } catch (Throwable ignored) {}   // 2.31
+        musicIdle = SystemClock.uptimeMillis();
         if (preview != null) {
-            if (preview.wakeTouch(e)) stopPreview(true);
+            if (preview.wakeTouch(e)) preview.requestWake(e.getActionMasked() == MotionEvent.ACTION_DOWN);
             return true;
         }
         if (test != null) {
@@ -2263,7 +2683,16 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
                 || Math.abs(hx) > 0.5f || Math.abs(hy) > 0.5f || dial.active || navDx != 0 || navDy != 0;
         if (!real) return;
         lastInput = SystemClock.uptimeMillis();
-        setMode(InputMode.GAMEPAD, dev);
+        // 2.23: only a real push makes it a gamepad. Following a stick back to centre (dial, held direction) does not.
+        boolean push = Math.max(Math.max(Math.abs(lx), Math.abs(ly)), Math.max(Math.abs(rx), Math.abs(ry))) > StickDial.DEAD_IN
+                || Math.abs(hx) > 0.5f || Math.abs(hy) > 0.5f;
+        if (push) {
+            InputWatch.motion(e, InputMode.GAMEPAD, SystemClock.uptimeMillis());
+            syncMode(dev);   // 2.23.1: a stick or trigger is a gamepad, a hat follows the device's last evidence
+        }
+
+        NoteHub nh0 = NoteHub.peek();
+        if (nh0 != null && nh0.fly.active && nh0.flyStick(Math.abs(hx) > 0.5f ? hx : lx, Math.abs(hy) > 0.5f ? hy : ly)) { setNavDir(0, 0); return; }
 
         // 2.2: the WHEEL STICK is the spinner. It only scrolls items in what has focus and never
         // changes zone, tab or screen (StickRoute). Rotating it around the rim gives detent ticks.
@@ -2336,7 +2765,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         switch (ctx) {
             case StickRoute.CTX_LIST:
                 if (quick != null) {
-                    if (quick.move(s)) { tickFx(false); focusChanged(true); } else bump(0, s);
+                    if (quick.step(s)) { tickFx(false); focusChanged(true); } else bump(0, s);
                 } else if (panel != null) {
                     if (StickRoute.listStep(panel.focus, panel.rows().size(), s) == panel.focus) bump(0, s);
                     else if (panel.move(s)) { tickFx(false); moved(0, s); } else bump(0, s);
@@ -2386,7 +2815,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
 
     /** One item next or previous, used by the stick dial and the shoulder buttons. */
     private void navLinear(int s) {
-        if (quick != null) { quickNav(0, s); return; }
+        if (quick != null) { quickStep(s); return; }
         if (panel != null && !panel.closing) {
             if (panel.move(s)) { tickFx(false); moved(0, s); } else bump(0, s);
             return;
@@ -2433,12 +2862,12 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
                 backDown = e.getDownTime();
             } else if (backTracking && !backLong && e.getEventTime() - backDown >= LONG_MS) {
                 backLong = true;
-                if (quick == null && (panel == null || panel.closing)) openSettings(T_LOOK, null);
+                if (quick == null && (panel == null || panel.closing)) openSettings(T_CONTROLS, null);
             }
         } else if (e.getAction() == KeyEvent.ACTION_UP) {
             boolean canceled = (e.getFlags() & KeyEvent.FLAG_CANCELED) != 0;
             if (backTracking && !backLong && !canceled) {
-                if (e.getEventTime() - backDown >= LONG_MS && quick == null && (panel == null || panel.closing)) openSettings(T_LOOK, null);
+                if (e.getEventTime() - backDown >= LONG_MS && quick == null && (panel == null || panel.closing)) openSettings(T_CONTROLS, null);
                 else back();
             }
             backTracking = false;
@@ -2467,6 +2896,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
             if (dy != 0) {
                 if (panel.move(dy)) { fx(SoundMap.MOVE); moved(0, dy); } else bump(0, dy);
             } else if (dx != 0) {
+                if (remoteSide(dx, panel.sideKind(), panel.leftmost(), true, panel.subPage(), panel.onStrip())) return;
                 boolean onTabs = panel.focus == -1;
                 if (panel.change(dx)) {
                     fx(SoundMap.TOGGLE);
@@ -2486,7 +2916,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
             case Z_TOP:
                 if (dx != 0) {
                     int n = topIdx + dx;
-                    if (n >= 0 && n <= 1) { topIdx = n; fx(SoundMap.MOVE); moved(dx, 0); } else bump(dx, 0);
+                    if (n >= (homeNotesOn ? TOP_NOTES : TOP_NET) && n <= TOP_SYS) { topIdx = n; fx(SoundMap.MOVE); moved(dx, 0); } else bump(dx, 0);
                 } else if (dy > 0) {
                     setZone(list.isEmpty() ? Z_DOCK : Z_MAIN, 0, dy);
                 } else bump(0, dy);
@@ -2550,7 +2980,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         }
         if (panel != null && !panel.closing) {
             Panel.Row r = panel.current();
-            boolean sub = r != null && r.sub;
+            boolean sub = r != null && (r.sub || r.keepOk);   // 2.42: a preview row plays its own sound
             if (panel.ok() && !sub) fx(SoundMap.SELECT);
             frame.unlock(SystemClock.uptimeMillis());
             lockArmed = true;
@@ -2561,7 +2991,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
                 if (mainIdx < list.size()) launch(list.get(mainIdx), grid && mainIdx < gridTiles.size() ? gridTiles.get(mainIdx) : centerSlot());
                 break;
             case Z_TOP:
-                if (topIdx == 0) openNetwork(); else openSettings(T_LOOK, null);
+                if (topIdx == TOP_NOTES) openNotesList(); else if (topIdx == TOP_NET) openNetwork(); else openSettings(T_CONTROLS, null);
                 break;
             default:
                 if (dockIdx < dock.size()) {
@@ -2581,7 +3011,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         if (quick != null || (panel != null && !panel.closing)) return;
         if (zone == Z_MAIN && mainIdx < list.size()) openTileMenu(list.get(mainIdx));
         else if (zone == Z_DOCK && dockIdx < dock.size() && dock.get(dockIdx).app != null) openDockMenu(dock.get(dockIdx).app);
-        else if (zone == Z_TOP) openSettings(T_LOOK, null);
+        else if (zone == Z_TOP) openSettings(T_CONTROLS, null);
     }
 
     // ------------------------------------------------------------------ actions
@@ -2681,7 +3111,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
 
     private void openPadTestChooser() {
         final Panel p = new Panel(this, "padtest", "Gamepad test");
-        p.onBack = () -> openSettings(T_PAD, "GAMEPAD TEST");
+        p.onBack = () -> openSetup(SetupMap.TESTS, "GAMEPAD TEST");
         p.add(new Panel.Row("FULL TEST").info("BUTTONS STAY LIT. PRESS ALL 16 TO FINISH").ok(() -> openPadTest(true)));
         p.add(new Panel.Row("QUICK TEST").info("A BUTTON LIGHTS ONLY WHILE HELD").ok(() -> openPadTest(false)));
         p.add(new Panel.Row("HOW TO EXIT").two("BACK ON THE REMOTE, HOLD START + SELECT FOR 2 S, CLICK EXIT WITH THE CURSOR, OR TURN THE CONTROLLER OFF"));
@@ -2691,6 +3121,12 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
 
     private void openPadTest(boolean full) {
         showTest(new PadTestView(this, this, reduce, full, padId), "GAMEPAD TEST");
+    }
+
+    /** 2.23: Setup, SYSTEM, INPUT LAB: what the last key or button said about its device, and the verdict. */
+    private void openInputLab() {
+        showTest(new InputLabView(this, this, reduce), "INPUT LAB");
+        testBack = () -> openSettings(T_CONTROLS, "INPUT LAB");
     }
 
     private void openGyroTest() {
@@ -2714,7 +3150,8 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         if (remapGate != null) remapGate.reset();
         if (test != null) removeTest();
         if (quick != null) closeQuick(false);
-        if (panel != null) { root.removeView(panel); panel = null; }
+        final Panel underPanel = panel;   // 2.32: the panel stays under the test screen until its fade in is over, so nothing cuts
+        panel = null;
         flySource = null;
         pushBack(0f);
         if (hudToast != null) hudToast.dismiss();
@@ -2727,6 +3164,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         testRow = row;
         test = v;
         root.addView(v, new Abs.LP(0, 0, Ui.W, Ui.H));
+        fadeTestIn(v, underPanel);
         if (glow != null) glow.setVisibility(View.GONE);
         try {
             android.hardware.input.InputManager im = getSystemService(android.hardware.input.InputManager.class);
@@ -2743,14 +3181,58 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         fx(SoundMap.MENU_OPEN);
     }
 
+    // ------------------------------------------------------------------ 2.32 test screens and the tutorial fade in and out
+
+    private static final long TEST_FADE_MS = 200;
+    private TestScreen testOut;
+    private Panel testUnder;
+
+    /** The test screen fades in over whatever was there (the old panel goes when it is done). Reduce effects: at once. Any key finishes it. */
+    private void fadeTestIn(final TestScreen v, final Panel under) {
+        testUnder = under;
+        if (reduce) { dropUnder(); return; }
+        v.setAlpha(0f);
+        v.animate().alpha(1f).setDuration(TEST_FADE_MS).withEndAction(this::dropUnder).start();
+    }
+
+    private void dropUnder() {
+        Panel p = testUnder;
+        testUnder = null;
+        if (p != null && root != null) root.removeView(p);
+        TestScreen t = test;
+        if (t != null) { t.animate().cancel(); t.setAlpha(1f); }
+    }
+
+    /** A leaving test screen is gone at once (a key, another test, the end of Deck). */
+    private void dropTestOut() {
+        TestScreen o = testOut;
+        testOut = null;
+        if (o == null) return;
+        o.animate().cancel();
+        if (root != null) root.removeView(o);
+    }
+
     /** Takes the test screen away without opening anything else. */
-    private void removeTest() {
+    private void removeTest() { removeTest(false); }
+
+    /** fade: the screen fades out over what comes next (the Setup panel opening under it) instead of vanishing. */
+    private void removeTest(boolean fade) {
         TestScreen v = test;
         if (v == null) return;
+        dropTestOut();
+        dropUnder();
         test = null;
         testBack = null;
         try { v.stop(); } catch (Throwable ignored) {}
-        if (root != null) root.removeView(v);
+        if (root != null) {
+            if (fade && !reduce && !destroyed) {
+                testOut = v;
+                v.animate().cancel();
+                v.animate().alpha(0f).setDuration(TEST_FADE_MS).withEndAction(this::dropTestOut).start();
+            } else {
+                root.removeView(v);
+            }
+        }
         try {
             android.hardware.input.InputManager im = getSystemService(android.hardware.input.InputManager.class);
             if (im != null && testDevices != null) im.unregisterInputDeviceListener(testDevices);
@@ -2766,12 +3248,12 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         boolean backToGyroTest = test instanceof GyroCalView && calFromTest;
         Runnable back = testBack;
         calFromTest = false;
-        removeTest();
+        removeTest(true);   // 2.32: the screen fades out while Setup opens under it
         fx(SoundMap.MENU_CLOSE);
         if (toast != null) toast(toast);
         if (back != null) back.run();
         else if (backToGyroTest) openGyroTest();
-        else openSettings(T_PAD, testRow);
+        else openSetupRow(testRow);
     }
 
     @Override public void testFx(int ev) { fx(ev); }
@@ -2780,6 +3262,68 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
     @Override public boolean testNavStickLeft() { return stickRight; }
 
     // ------------------------------------------------------------------ PS quick menu
+
+    private static boolean noteFlyUp() {
+        NoteHub nh = NoteHub.peek();
+        return nh != null && nh.listing();
+    }
+
+    boolean windowCcOpen() { return quick != null; }
+
+    boolean windowCcClosing() { return quickOut != null; }
+
+    /** A control center is up over home, in this window or the service's. */
+    private boolean ccUp() {
+        PsService s = PsService.live;
+        return quick != null || (s != null && s.menuUp());
+    }
+
+    /** 2.47: the PS button, a held menu key or a remap on home. The one owner of the control center decides. */
+    private void toggleQuick(long press) {
+        PsService s = PsService.live;
+        if (s != null) { s.control(CcOwner.TOGGLE, press, mode == InputMode.GAMEPAD); return; }
+        int a = CcOwner.NOW.request(CcOwner.TOGGLE, press, false, quick != null, quickOut != null, false, false);
+        if (a == CcOwner.OPEN_WINDOW) openQuick();
+        else if (a == CcOwner.CLOSE_WINDOW) closeQuick(true);
+    }
+
+    /** 2.47: the service's menu is about to cover home: put away what Deck's own menu would have. */
+    void overlayCcOpens() {
+        if (root == null) return;
+        if (panel != null) { panel.onBack = null; closePanel(); }
+        h.removeCallbacks(navRepeat);
+        h.removeCallbacks(ccHold);
+        navDx = 0;
+        navDy = 0;
+        keyHeld = false;
+        okTracking = false;
+        backTracking = false;
+    }
+
+    /** 2.47: tiles of the service's menu that open one of Deck's own screens. */
+    void saverFromCc() { if (root != null) startPreview(); }
+
+    void profileFromCc(String pkg) {
+        if (root == null) return;
+        if (pkg == null) openProfiles(null); else openProfile(pkg);
+    }
+
+    // ---- 2.47: with the service off, a cast that arrives waits until this window's control center closes
+    private boolean mirrorHeld;
+
+    /** @return true when the mirror screen has to wait: it would cover the open control center. */
+    boolean holdMirror() {
+        if (quick == null) return false;
+        mirrorHeld = true;
+        return true;
+    }
+
+    private void showHeldMirror(long after) {
+        if (!mirrorHeld) return;
+        mirrorHeld = false;
+        final android.content.Context app = getApplicationContext();
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> AirControl.event(app, AirControl.EVENT_SHOW, null), after);
+    }
 
     private void openQuick() {
         if (root == null || quick != null) return;
@@ -2804,6 +3348,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
     void closeQuick(boolean sound) {
         final QuickMenu q = quick;
         if (q == null) return;
+        if (q.inNotes()) NoteHub.get(this).markAllRead();   // the list was on screen, so nothing in it is new
         quick = null;
         removeQuickOut();
         q.startClose(engine.now());
@@ -2811,6 +3356,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         if (sound) fx(AnimConfig.sound(anim) ? SoundMap.FLYOUT_CLOSE : SoundMap.MENU_CLOSE);
         focusChanged(true);
         engine.kick();
+        showHeldMirror(260);
     }
 
     private void removeQuickOut() {
@@ -2819,13 +3365,34 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         quickOut = null;
     }
 
+    /** 2.37: the stick dial, the shoulder buttons and the pointer wheel only move the focus, they never turn a box. */
+    private void quickStep(int d) {
+        if (quick == null) return;
+        if (quick.step(d)) { fx(SoundMap.MOVE); focusChanged(true); } else bump(0, d);
+    }
+
     private void quickNav(int dx, int dy) {
         if (quick == null) return;
+        quick.held = keyHeld;
         if (dy != 0) {
-            if (quick.move(dy)) { fx(SoundMap.MOVE); focusChanged(true); } else bump(0, dy);
+            if (quick.move(dy)) { fx(quick.sfx(SoundMap.MOVE)); focusChanged(true); } else bump(0, dy);
         } else if (dx != 0) {
-            if (quick.change(dx)) fx(SoundMap.TOGGLE); else bump(dx, 0);
+            if (remoteSide(dx, quick.sideKind(), quick.atLeft(), quick.atRight(), quick.subPage(), quick.onStrip())) return;
+            if (quick.change(dx)) fx(quick.sfx(SoundMap.TOGGLE)); else bump(dx, 0);
         }
+    }
+
+    /**
+     * 2.28 remote mode: Samsung style Left and Right (see RemoteSideNav). Right enters a deeper row like OK, Left goes back like Back.
+     * Only the first press of a key does it, so a held key cannot walk through pages. A gamepad is never affected.
+     * @return true when the key was handled here
+     */
+    private boolean remoteSide(int dx, int kind, boolean atLeft, boolean atRight, boolean subPage, boolean onStrip) {
+        int a = RemoteSideNav.act(RemoteUi.live(), dx, kind, atLeft, atRight, subPage, onStrip);
+        if (a == RemoteSideNav.STEP) return false;
+        if (keyHeld) return true;
+        if (a == RemoteSideNav.ENTER) click(); else back();
+        return true;
     }
 
     /** 2.8: the control center's tiles. What Deck's own window and the PS overlay share lives in CcHost. */
@@ -2853,37 +3420,19 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
             h.postDelayed(r, ms);
         }
         @Override public void startThenClose(Runnable r) { closeQuick(false); r.run(); }
-        @Override public void setup() { closeQuick(false); openSettings(T_LOOK, null); }
+        @Override public void setup() { closeQuick(false); openSettings(T_CONTROLS, null); }
         @Override public void close() { closeQuick(true); }
-        @Override public boolean live() { return true; }
-        @Override public boolean liveOn(String id) { return id.equals("c.leds") && playerLedMode != PlayerLeds.OFF; }
-        @Override public String liveText(String id) {
-            switch (id) {
-                case "c.mode": return mode == InputMode.GAMEPAD ? "GAMEPAD" : (mode == InputMode.POINTER ? "POINTER" : "REMOTE");
-                case "s.pack": {
-                    String pk = prefs.getString("soundPack", "");
-                    return pk == null || pk.isEmpty() ? "BUILT-IN" : pk.toUpperCase(Locale.ROOT);
-                }
-                default: return null;
-            }
+        @Override public void wifiPassword(String ssid, String type) {
+            WifiHost.ask(ssid, type);
+            closeQuick(false);
+            showWifiAsk();
         }
+        @Override public boolean live() { return true; }
+        @Override public boolean liveOn(String id) { return false; }
+        @Override public String liveText(String id) { return null; }
         @Override public String liveAct(String id) {
-            switch (id) {
-                case "c.mode": return "VISOR FOLLOWS YOUR LAST INPUT";
-                case "c.rumble":
-                    if (pad == null || !pad.hasVibrators()) return "NO CONTROLLER";
-                    if (rumble <= 0) return "RUMBLE IS OFF";
-                    pad.play(HapticPatterns.DETENT_HEAVY, feel, rumble, 0);
-                    return "RUMBLE";
-                case "c.leds":
-                    playerLedMode = playerLedMode == PlayerLeds.OFF ? PlayerLeds.WHEEL : PlayerLeds.OFF;
-                    prefs.edit().putInt("playerLeds", playerLedMode).apply();
-                    updatePlayerLeds();
-                    return null;
-                case "s.pack": closeQuick(false); openSettings(T_SOUND, null); return null;
-                case "d.saver": closeQuick(false); startPreview(); return null;
-                default: return null;
-            }
+            if (id.equals("d.saver")) { closeQuick(false); startPreview(); }
+            return null;
         }
         @Override public String profile(String pkg) { closeQuick(false); openProfile(pkg); return null; }
         @Override public String profileQuick() { closeQuick(false); openProfiles(null); return null; }
@@ -2898,6 +3447,8 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
 
     /** 2.8: the KEEP or REVERT prompt of a game profile, in front of Deck. */
     private KeepView keepView;
+    private final DimInput dimIn = new DimInput();   // 2.31
+    private DimInDeck dimDeck;
     private final ProfileRunner.Ui profileUi = new ProfileRunner.Ui() {
         @Override public void showKeep(GameProfiles.Profile p) {
             if (root == null || keepView != null) return;
@@ -2905,11 +3456,13 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
             k.set(profileLine(p), DisplayRules.KEEP_SECONDS, mode == InputMode.GAMEPAD);
             root.addView(k, new Abs.LP(0, 0, Ui.W, Ui.H));
             keepView = k;
+            DimHub.get(HomeActivity.this).keepUp = true;
         }
         @Override public void keepTick(int seconds) { if (keepView != null) keepView.setSeconds(seconds); }
         @Override public void hideKeep() {
             if (keepView != null && root != null) root.removeView(keepView);
             keepView = null;
+            DimHub.get(HomeActivity.this).keepUp = false;
         }
         @Override public void toast(String t) { HomeActivity.this.toast(t); }
     };
@@ -3066,372 +3619,1608 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
 
     private static String onOff(boolean b) { return b ? "ON" : "OFF"; }
 
+    // ------------------------------------------------------------------ 2.36 Setup: three tabs, menus and ADVANCED screens
+
+    /** A tab of Setup: CONTROLS, APPS AND GAMES or SYSTEM. SetupMap says which rows each one has. */
     private void openSettings(int tab, String row) {
         final Panel p = new Panel(this, "settings", getString(R.string.app_name) + " setup");
-
-        p.tab("LOOK");
-        final Panel.Row layout = p.add(new Panel.Row("LAYOUT").values(grid ? 1 : 0, "WHEEL", "GRID"));
-        layout.change(() -> setLayout(layout.sel == 1));
-        String[] names = new String[Ui.THEMES.length];
-        for (int i = 0; i < names.length; i++) names[i] = Ui.THEMES[i].name;
-        final Panel.Row theme = p.add(new Panel.Row("THEME").values(themeIdx, names).swatch());
-        theme.change(() -> {
-            themeIdx = theme.sel;
-            prefs.edit().putInt("theme", themeIdx).apply();
-            applyTheme();
-        });
-        p.add(new Panel.Row("CUSTOM COLORS").sub().ok(this::openCustomColors));
-        p.add(new Panel.Row("THEME EDITOR").sub().ok(() -> openThemeEditor(null)));
-        final Panel.Row clk = p.add(new Panel.Row("CLOCK").values(clock24 ? 1 : 0, "12 HOUR", "24 HOUR"));
-        clk.change(() -> {
-            clock24 = clk.sel == 1;
-            prefs.edit().putBoolean("clock24", clock24).apply();
-            updateClock();
-        });
-        final Panel.Row csec = p.add(new Panel.Row("CLOCK SECONDS").values(clockSec ? 1 : 0, "OFF", "ON"));
-        csec.change(() -> {
-            clockSec = csec.sel == 1;
-            prefs.edit().putBoolean("clockSec", clockSec).apply();
-            restartClock();
-        });
-        String[] zoneNames = new String[ClockFmt.ZONE_NAMES.length + 1];
-        zoneNames[0] = "OFF";
-        System.arraycopy(ClockFmt.ZONE_NAMES, 0, zoneNames, 1, ClockFmt.ZONE_NAMES.length);
-        final Panel.Row z2 = p.add(new Panel.Row("SECOND CLOCK ZONE").values(ClockFmt.zoneIndex(clock2) + 1, zoneNames));
-        z2.change(() -> {
-            clock2 = z2.sel == 0 ? "" : ClockFmt.ZONE_IDS[z2.sel - 1];
-            prefs.edit().putString("clock2", clock2).apply();
-            applyClockZone();
-            restartClock();
-        });
-        final Panel.Row st = p.add(new Panel.Row("STATS PANEL").values(statsOn ? 1 : 0, "OFF", "ON"));
-        st.change(() -> setStats(st.sel == 1));
-        // 2.7 wallpapers: the chooser applies live behind this panel
-        final String[] wpacks = Wallpapers.list(wallDir);
-        final Panel.Row wst = new Panel.Row("WALLPAPER STATUS").two(wallStatus);
-        final Panel.Row wopt = new Panel.Row("WALLPAPER OPTIONS").sub().disabled(!Wallpapers.isPack(wallSel)).ok(() -> openWallpaperOptions(null));
-        final Panel.Row wp = p.add(new Panel.Row("WALLPAPER").values(Wallpapers.choiceIndex(wallSel, wpacks), Wallpapers.choices(wpacks)));
-        wp.change(() -> {
-            wallSel = Wallpapers.selFor(wp.sel, wpacks);
-            prefs.edit().putString("wallpaper", wallSel).apply();
-            wopt.disabled(!Wallpapers.isPack(wallSel));
-            wst.info = wallStatus;
-            applyWallpaper();
-            p.invalidate();
-        });
-        p.add(wopt);
-        p.add(new Panel.Row("RELOAD WALLPAPERS").ok(() -> installWallpaperZips(false, true, () -> {
-            if (panel == p && !p.closing) openSettings(T_LOOK, "RELOAD WALLPAPERS");
-        })));
-        p.add(new Panel.Row("WALLPAPER FOLDER").two("Android/data/" + getPackageName() + "/files/wallpapers  (PACK FOLDERS OR .ZIP FILES)"));
-        p.add(wst);
-        wallStatRow = wst;
-        wallStatPanel = p;
-        p.add(new Panel.Row("SCREENSAVER").info(saverSummary()).sub().ok(() -> openSaver(null)));
-
-        p.tab("MOTION");
-        final Panel.Row red = p.add(new Panel.Row("REDUCE EFFECTS").values(reduce ? 1 : 0, "OFF", "ON"));
-        red.change(() -> {
-            reduce = red.sel == 1;
-            prefs.edit().putBoolean("reduce", reduce).apply();
-            applyEffects();
-            p.setReduce(reduce);
-            // an animated wallpaper is decoded again: its first frame as a still under Reduce effects, the animation without
-            if (wallSpec != null && wallSpec.type == WallpaperSpec.ANIMATED) applyWallpaper();
-        });
-        final Panel.Row pd = p.add(new Panel.Row("PAN DIRECTION").values(panFollow ? 0 : 1, "FOLLOW", "OPPOSITE"));
-        pd.change(() -> {
-            panFollow = pd.sel == 0;
-            prefs.edit().putString("panDir", panFollow ? "follow" : "opposite").apply();
-            pan.dir = panFollow ? 1 : -1;
-        });
-        final Panel.Row sk = p.add(new Panel.Row("WHEEL STICK").values(stickRight ? 0 : 1, "RIGHT", "LEFT"));
-        sk.change(() -> {
-            stickRight = sk.sel == 0;
-            prefs.edit().putString("stick", stickRight ? "right" : "left").apply();
-            hud.setMode(mode, glyphStyle, stickRight, false);
-        });
-        final Panel.Row ssp = p.add(new Panel.Row("WHEEL STICK SPEED").values(StickRoute.speedIndex(stickSpeed), StickRoute.SPEED_NAMES));
-        ssp.change(() -> {
-            stickSpeed = StickRoute.SPEEDS[ssp.sel];
-            prefs.edit().putInt("stickSpeed", stickSpeed).apply();
-            dial.detent = StickRoute.detent(stickSpeed);
-            spinLimit.reset();
-        });
-        final Panel.Row gy = p.add(new Panel.Row("GYRO SWAY").values(gyroOn ? 1 : 0, "OFF", "ON"));
-        final Panel.Row gs = p.add(new Panel.Row("GYRO SENSOR").info(gyroStatus()));
-        gy.change(() -> {
-            gyroOn = gy.sel == 1;
-            prefs.edit().putBoolean("gyro", gyroOn).apply();
-            updateGyro();
-            gs.info = gyroStatus();
-            p.invalidate();
-        });
-        gs.ok(() -> { gs.info = gyroStatus(); p.invalidate(); });
-        final Panel.Row gd = p.add(new Panel.Row("GYRO DIRECTION").values(gyroFollow ? 0 : 1, "FOLLOW", "OPPOSITE"));
-        gd.change(() -> {
-            gyroFollow = gd.sel == 0;
-            prefs.edit().putString("gyroDir", gyroFollow ? "follow" : "opposite").apply();
-            if (gyro != null) gyro.follow = gyroFollow;
-        });
-        final Panel.Row gst = p.add(new Panel.Row("GYRO STRENGTH").slider(25, 200, 25, gyroStrength));
-        gst.change(() -> {
-            gyroStrength = gst.val;
-            prefs.edit().putInt("gyroStrength", gyroStrength).apply();
-            if (gyro != null) gyro.filter.scale = gyroStrength / 100f;
-        });
-        final Panel.Row pf = p.add(new Panel.Row("POINTER EFFECTS").values(pointerFx ? 1 : 0, "OFF", "ON"));
-        pf.change(() -> { pointerFx = pf.sel == 1; prefs.edit().putBoolean("pointerFx", pointerFx).apply(); });
-        final Panel.Row ps = p.add(new Panel.Row("EFFECT STRENGTH").slider(0, 100, 10, pointerStrength));
-        ps.change(() -> { pointerStrength = ps.val; prefs.edit().putInt("pointerStrength", pointerStrength).apply(); });
-        final Panel.Row gz = p.add(new Panel.Row("GLOW SIZE").slider(50, 150, 10, glowSize));
-        gz.change(() -> {
-            glowSize = gz.val;
-            prefs.edit().putInt("glowSize", glowSize).apply();
-            float gr = glowRadius();
-            root.put(glow, 0, 0, gr * 2, gr * 2);
-        });
-        final Panel.Row tc = p.add(new Panel.Row("THEMED CURSOR").values(themedCursor ? 1 : 0, "OFF", "ON"));
-        tc.change(() -> { themedCursor = tc.sel == 1; prefs.edit().putBoolean("themedCursor", themedCursor).apply(); applyCursorIcon(); });
-        final Panel.Row hc = p.add(new Panel.Row("HIDE SYSTEM CURSOR").values(hideCursor ? 1 : 0, "OFF", "ON"));
-        hc.change(() -> { hideCursor = hc.sel == 1; prefs.edit().putBoolean("hideCursor", hideCursor).apply(); applyCursorIcon(); });
-        final Panel.Row pseen = p.add(new Panel.Row("POINTER SEEN").info(pointerStatus()));
-        pseen.ok(() -> { pseen.info = pointerStatus(); p.invalidate(); });
-
-        p.tab("ANIMATIONS");
-        p.add(new Panel.Row("OPTIONS FLYOUT").info(animSummary()).sub().ok(() -> openAnimOptions(null)));
-        p.add(new Panel.Row("HOW IT WORKS").two("EACH ANIMATION HAS ITS OWN OPTIONS. OPTIONS FLYOUT DRIVES EVERY MENU, THE PS MENU AND TOASTS. ANY KEY FINISHES AN ANIMATION AT ONCE."));
-        if (reduce) p.add(new Panel.Row("REDUCE EFFECTS IS ON").two("NO ICON GLIDE, PANELS APPEAR AT ONCE, TEXT FADES IN WITHIN 120 MS, NO TICKS. TURN IT OFF IN MOTION."));
-
-        p.tab("SOUND");
-        String[] packs = sounds.listPacks();
-        String[] choices = new String[packs.length + 1];
-        choices[0] = "BUILT-IN";
-        int sel = 0;
-        for (int i = 0; i < packs.length; i++) {
-            choices[i + 1] = packs[i].toUpperCase(Locale.ROOT);
-            if (packs[i].equals(packName)) sel = i + 1;
+        for (int i = 0; i < SetupMap.TOPS.length; i++) {
+            p.tab(SetupMap.TAB_NAMES[i]);
+            for (String id : SetupMap.rows(SetupMap.TOPS[i])) addSetupRow(p, SetupMap.TOPS[i], id);
         }
-        final String[] packDirs = packs;
-        final Panel.Row stat = new Panel.Row("PACK STATUS").info(sounds.status);
-        final Panel.Row pk = p.add(new Panel.Row("SOUND PACK").values(sel, choices));
-        pk.change(() -> {
-            packName = pk.sel == 0 ? "" : packDirs[pk.sel - 1];
-            prefs.edit().putString("soundPack", packName).apply();
-            sounds.loadPack(packName, true);
-            stat.info = sounds.status;
-            p.invalidate();
-        });
-        final Panel.Row vol = p.add(new Panel.Row("VOLUME").slider(0, 100, 10, volume));
-        vol.change(() -> {
-            volume = vol.val;
-            sounds.master = volume / 100f;
-            prefs.edit().putInt("volume", volume).apply();
-        });
-        final Panel.Row mu = p.add(new Panel.Row("MUTE").values(sounds.mute ? 1 : 0, "OFF", "ON"));
-        mu.change(() -> {
-            sounds.mute = mu.sel == 1;
-            prefs.edit().putBoolean("mute", sounds.mute).apply();
-        });
-        p.add(new Panel.Row("INSTALL PACK").sub().ok(this::openInstallPack));
-        p.add(new Panel.Row("RELOAD PACKS").ok(() -> installZips(false, () -> {
-            sounds.loadPack(packName, true);
-            if (panel == p && !p.closing) openSettings(T_SOUND, "RELOAD PACKS");
-        })));
-        p.add(new Panel.Row("TEST SOUNDS").sub().ok(() -> openTests(0)));
-        p.add(stat);
-        p.add(new Panel.Row("ZIP STATUS").two(zipStatus));
-        p.add(new Panel.Row("FOLDER").two("Android/data/" + getPackageName() + "/files/soundpacks  (FOLDERS OR .ZIP FILES)"));
-
-        p.tab("PAD");
-        final Panel.Row hp = p.add(new Panel.Row("HAPTICS").values(hapticsOn ? 1 : 0, "OFF", "ON"));
-        hp.change(() -> { hapticsOn = hp.sel == 1; prefs.edit().putBoolean("haptics", hapticsOn).apply(); haptic(HapticPatterns.TOGGLE); });
-        int rs = 0;
-        for (int i = 0; i < HapticPatterns.STRENGTHS.length; i++) if (HapticPatterns.STRENGTHS[i] == rumble) rs = i;
-        final Panel.Row rb = p.add(new Panel.Row("RUMBLE STRENGTH").values(rs, "OFF", "25%", "50%", "75%", "100%"));
-        rb.change(() -> {
-            rumble = HapticPatterns.STRENGTHS[rb.sel];
-            prefs.edit().putInt("rumble", rumble).apply();
-            haptic(HapticPatterns.SELECT);
-        });
-        final Panel.Row fl = p.add(new Panel.Row("FEEL").values(feel, HapticPatterns.PRESET_NAMES));
-        fl.change(() -> { feel = fl.sel; prefs.edit().putInt("feel", feel).apply(); haptic(HapticPatterns.SELECT); });
-        final Panel.Row hm = p.add(new Panel.Row("WHEEL HUM").values(humOn ? 1 : 0, "OFF", "ON"));
-        hm.change(() -> { humOn = hm.sel == 1; prefs.edit().putBoolean("hum", humOn).apply(); });
-        p.add(new Panel.Row("RUMBLE STATUS").info(padStatus(false)));
-        p.add(new Panel.Row("TEST HAPTICS").sub().ok(() -> openTests(1)));
-        String ls = padStatus(true);
-        boolean lightOk = lightExposed();
-        final Panel.Row lb = p.add(new Panel.Row("LIGHT BAR").values(lightMode, "OFF", "MATCH THEME", "CUSTOM").disabled(!lightOk));
-        lb.change(() -> { lightMode = lb.sel; prefs.edit().putInt("lightMode", lightMode).apply(); applyLight(); });
-        p.add(new Panel.Row("LIGHT COLOR").sub().ok(this::openLightColor).disabled(!lightOk));
-        final Panel.Row lbr = p.add(new Panel.Row("LIGHT BRIGHTNESS").slider(0, 100, 10, lightBright).disabled(!lightOk));
-        lbr.change(() -> { lightBright = lbr.val; prefs.edit().putInt("lightBright", lightBright).apply(); applyLight(); });
-        final Panel.Row lp = p.add(new Panel.Row("PULSE ON LOCK-ON").values(lightPulse ? 1 : 0, "OFF", "ON").disabled(!lightOk));
-        lp.change(() -> { lightPulse = lp.sel == 1; prefs.edit().putBoolean("lightPulse", lightPulse).apply(); pulseLight(); });
-        p.add(new Panel.Row("LIGHT STATUS").two(lightOk ? ls : "LIGHT BAR: " + (pad != null && pad.deviceId >= 0 ? Pad.COMING_SOON : ls)));
-        boolean leds = pad != null && pad.deviceId >= 0 && pad.hasPlayerLeds();
-        final Panel.Row plr = p.add(new Panel.Row("PLAYER LEDS").values(playerLedMode, PlayerLeds.NAMES).disabled(pad != null && pad.deviceId >= 0 && !leds));
-        final Panel.Row pls = new Panel.Row("PLAYER LEDS STATUS").info(pad == null ? "NEEDS ANDROID 12" : (pad.deviceId < 0 ? "PRESS A GAMEPAD BUTTON TO DETECT" : pad.playerStatus));
-        plr.change(() -> {
-            playerLedMode = plr.sel;
-            prefs.edit().putInt("playerLeds", playerLedMode).apply();
-            flashOn = false;
-            if (pad != null) pad.restorePlayers();
-            updatePlayerLeds();
-            if (playerLedMode == PlayerLeds.LOCK_FLASH) flashPlayers();
-            if (pad != null && pad.deviceId >= 0) pls.info = pad.playerStatus;
-            p.invalidate();
-        });
-        p.add(pls);
-        p.add(new Panel.Row("GAMEPAD TEST").sub().ok(this::openPadTestChooser));
-        p.add(new Panel.Row("GYRO TEST").sub().ok(this::openGyroTest));
-        final Panel.Row md = p.add(new Panel.Row("3D MODEL DETAIL").values(ModelObj.lightDetail ? 1 : 0, "FULL (EVERY TRIANGLE)", "LIGHT (12,000 TRIANGLES)"));
-        md.change(() -> {
-            ModelObj.lightDetail = md.sel == 1;
-            prefs.edit().putBoolean("modelLight", ModelObj.lightDetail).apply();
-        });
-        p.add(new Panel.Row("GYRO CALIBRATION").sub().ok(() -> openGyroCal(false)));
-        final Panel.Row calSt = p.add(new Panel.Row("CALIBRATION").two(calStore.status(padId)));
-        p.add(new Panel.Row("RESET CALIBRATION").danger().confirm("PRESS OK AGAIN TO CLEAR IT").ok(() -> {
-            InputDevice d = GyroCalStore.pad(padId);
-            if (d == null) { fx(SoundMap.ERROR); toast("No controller connected"); return; }
-            calStore.clear(d);
-            if (gyro != null) gyro.cal = new GyroCal();
-            calSt.info = calStore.status(padId);
-            p.invalidate();
-            toast("Gyro calibration cleared");
-        }));
-        p.add(new Panel.Row("CONTROLLER REPORT").sub().ok(this::openControllerReport));
-        p.add(new Panel.Row("PS BUTTON SEEN").info(psSeen ? "YES" : "NO, PRESS IT ONCE ON THE HOME SCREEN"));
-        addPsOverlayRows(p);
-
-        // 2.8 touchpad volume: hold a key and drag a finger on the touchpad
-        String[] tvNames = new String[TV_KEYS.length];
-        int tvSel = 0;
-        for (int i = 0; i < TV_KEYS.length; i++) {
-            tvNames[i] = i == 0 ? "OFF" : "HOLD " + TouchVol.holdKeyName(TV_KEYS[i]);
-            if (TV_KEYS[i] == touchVol.holdKey) tvSel = i;
-        }
-        final Panel.Row tvk = p.add(new Panel.Row("TOUCHPAD VOLUME").values(tvSel, tvNames));
-        tvk.change(() -> { prefs.edit().putInt(TouchVolInput.K_KEY, TV_KEYS[tvk.sel]).apply(); loadTouchVol(); });
-        final Panel.Row tvd = p.add(new Panel.Row("TOUCHPAD DIRECTION").values(touchVol.dir, "UP AND DOWN", "LEFT AND RIGHT"));
-        tvd.change(() -> { prefs.edit().putInt(TouchVolInput.K_DIR, tvd.sel).apply(); loadTouchVol(); });
-        String[] sn = new String[TouchVol.SENS_STEPS.length];
-        for (int i = 0; i < sn.length; i++) sn[i] = TouchVol.sensName(i);
-        final Panel.Row tvs = p.add(new Panel.Row("TOUCHPAD SENSITIVITY").values(touchVol.sens, sn));
-        tvs.change(() -> { prefs.edit().putInt(TouchVolInput.K_SENS, tvs.sel).apply(); loadTouchVol(); });
-        final Panel.Row tvi = p.add(new Panel.Row("TOUCHPAD INVERT").values(touchVol.invert ? 1 : 0, "OFF", "ON"));
-        tvi.change(() -> { prefs.edit().putBoolean(TouchVolInput.K_INV, tvi.sel == 1).apply(); loadTouchVol(); });
-        final Panel.Row tvz = p.add(new Panel.Row("TOUCHPAD SEEN").two(touchSeenText()));
-        tvz.ok(() -> { tvz.info = touchSeenText(); p.invalidate(); });
-        // 2.10 stick volume: hold a key and spin the right stick
-        String[] svNames = new String[TV_KEYS.length];
-        int svSel = 0;
-        for (int i = 0; i < TV_KEYS.length; i++) {
-            svNames[i] = i == 0 ? "OFF" : "HOLD " + TouchVol.holdKeyName(TV_KEYS[i]);
-            if (TV_KEYS[i] == stickVol.holdKey) svSel = i;
-        }
-        final Panel.Row svk = p.add(new Panel.Row("STICK VOLUME").values(svSel, svNames));
-        svk.change(() -> { prefs.edit().putInt(StickVolInput.K_KEY, TV_KEYS[svk.sel]).apply(); loadTouchVol(); });
-        final Panel.Row svs = p.add(new Panel.Row("STICK VOLUME SPEED").values(stickVol.speed, StickVol.SPEED_NAMES));
-        svs.change(() -> { prefs.edit().putInt(StickVolInput.K_SPEED, svs.sel).apply(); loadTouchVol(); });
-        final Panel.Row svi = p.add(new Panel.Row("STICK VOLUME INVERT").values(stickVol.invert ? 1 : 0, "OFF", "ON"));
-        svi.change(() -> { prefs.edit().putBoolean(StickVolInput.K_INV, svi.sel == 1).apply(); loadTouchVol(); });
-
-        p.tab("APPS");
-        p.add(new Panel.Row("ADD APP").sub().ok(this::openAddApp));
-        final Panel.Row sa = p.add(new Panel.Row("SHOW ALL APPS").values(showAll ? 1 : 0, "OFF", "ON"));
-        sa.change(() -> {
-            showAll = sa.sel == 1;
-            prefs.edit().putBoolean("showAll", showAll).apply();
-            refresh(true);
-        });
-        final Panel.Row sh = p.add(new Panel.Row("SHOW HIDDEN APPS").values(showHidden ? 1 : 0, "OFF", "ON"));
-        sh.change(() -> {
-            showHidden = sh.sel == 1;
-            prefs.edit().putBoolean("showHidden", showHidden).apply();
-            AppStore.App a = mainIdx < list.size() ? list.get(mainIdx) : null;
-            rebuildLists(a == null ? null : a.key);
-        });
-        final Panel.Row rd = p.add(new Panel.Row("RECENT APPS IN DOCK").values(recentsOn ? 1 : 0, "OFF", "ON"));
-        rd.change(() -> { recentsOn = rd.sel == 1; prefs.edit().putBoolean("recentsDock", recentsOn).apply(); refreshDock(); });
-        final Panel.Row rc = p.add(new Panel.Row("RECENT COUNT").slider(0, Recents.MAX_SHOW, 1, recentsCount));
-        rc.change(() -> { recentsCount = rc.val; prefs.edit().putInt("recentsCount", recentsCount).apply(); refreshDock(); });
-        final Panel.Row usage = new Panel.Row("USAGE ACCESS").two(usageStatus());
-        final Panel.Row rs2 = p.add(new Panel.Row("RECENTS SOURCE").values(recentsSystem ? 1 : 0, "VISOR", "SYSTEM USAGE"));
-        rs2.change(() -> {
-            recentsSystem = rs2.sel == 1;
-            prefs.edit().putString("recentsSrc", recentsSystem ? "system" : "deck").apply();
-            usage.info = usageStatus();
-            p.invalidate();
-            refreshRecents();
-        });
-        p.add(usage);
-        usage.ok(() -> {
-            usageGranted = SysUsage.granted(this);
-            usage.info = usageStatus();
-            p.invalidate();
-            refreshRecents();
-        });
-        final Panel.Row im = p.add(new Panel.Row("ICON MODE").values(IconCache.originalMode ? 1 : 0, "SHARPER", "ORIGINAL"));
-        im.change(() -> {
-            IconCache.originalMode = im.sel == 1;
-            prefs.edit().putInt("iconMode", im.sel).apply();
-            reloadIcons();
-        });
-        String[] ipacks = IconPacks.list(iconsDir);
-        String[] ichoices = new String[ipacks.length + 1];
-        ichoices[0] = "NONE (APP ICONS)";
-        int isel = 0;
-        for (int i = 0; i < ipacks.length; i++) {
-            ichoices[i + 1] = ipacks[i].toUpperCase(Locale.ROOT);
-            if (ipacks[i].equals(iconPack)) isel = i + 1;
-        }
-        final String[] ipackDirs = ipacks;
-        final Panel.Row ipStat = new Panel.Row("ICON PACK STATUS").two(iconPackStatus());
-        final Panel.Row ip = p.add(new Panel.Row("ICON PACK").values(isel, ichoices));
-        ip.change(() -> {
-            setIconPack(ip.sel == 0 ? "" : ipackDirs[ip.sel - 1]);
-            reloadIcons();
-            ipStat.info = iconPackStatus();
-            p.invalidate();
-        });
-        p.add(new Panel.Row("RELOAD ICONS").ok(() -> installIconZips(false, () -> {
-            toast("Icons reloaded");
-            // reopen so new pack folders show up in the ICON PACK row
-            if (panel == p && !p.closing) openSettings(T_APPS, "RELOAD ICONS");
-        })));
-        p.add(ipStat);
-        p.add(new Panel.Row("CUSTOM ICON FOLDER").two("Android/data/" + getPackageName() + "/files/icons  (<PACKAGE>.PNG OR .WEBP, OR AN ICON PACK .ZIP)"));
-        p.add(new Panel.Row("RESET LAYOUT").danger().confirm("PRESS OK AGAIN TO RESET").ok(() -> {
-            store.resetLayout();
-            rebuildLists(null);
-            refresh(true);
-            toast("Layout reset");
-        }));
-
-        p.tab("SYSTEM");
-        p.add(new Panel.Row("TUTORIAL").info(tutorialSummary()).sub().ok(() -> openTutorial(false)));
-        if (stockHomeEnabled()) p.add(new Panel.Row("OPEN GOOGLE TV HOME").ok(() -> startFirst(stockHomeIntent())));
-        if (canResolve(new Intent(Settings.ACTION_HOME_SETTINGS)))
-            p.add(new Panel.Row("DEFAULT HOME APP").ok(() -> startFirst(new Intent(Settings.ACTION_HOME_SETTINGS))));
-        p.add(new Panel.Row("ANDROID SETTINGS").ok(() -> startFirst(new Intent(Settings.ACTION_SETTINGS))));
-        p.add(new Panel.Row("DEFAULT HOME").info(homeStatus()));
-        p.add(new Panel.Row("HOME ADB COMMANDS").sub().ok(this::openHomeCommands));
-        p.add(new Panel.Row("PS MENU").info(ccSummary()).sub().ok(() -> openPsMenu(null)));
-        p.add(new Panel.Row("PERFORMANCE MODE").info(PerfMode.NAMES[PerfRunner.mode(prefs)]).sub().ok(() -> openPerf(null)));
-        p.add(new Panel.Row("GAME PROFILES").info(profileSummary()).sub().ok(() -> openProfiles(null)));
-        p.add(new Panel.Row("RESTORE DISPLAY").ok(() -> toast(ProfileRunner.get(this).restoreNow())));
-        p.add(new Panel.Row("VERSION").info(appVersion()));
-        p.add(new Panel.Row("FONTS").info(Ui.fontStatus));
-        p.add(new Panel.Row("INPUT").info(mode == InputMode.GAMEPAD ? "GAMEPAD" : (mode == InputMode.POINTER ? "POINTER" : "REMOTE")));
-
-        p.tab("REMAP");
-        addRemapRows(p);
-
         p.selectLabel(tab, row);
         openPanel(p);
+    }
+
+    /** A screen under a tab, with row selected (null for the first). A tab name opens the tab itself. */
+    private void openSetup(final String screen, String row) {
+        int top = SetupMap.tab(screen);
+        if (top >= 0) { openSettings(top, row); return; }
+        final Panel p = setupPanel(screen);
+        p.onBack = () -> openSetup(SetupMap.parent(screen), SetupMap.opener(screen));
+        if (SetupMap.SYSTEM_ADV.equals(screen)) PackHost.get(this).refresh();
+        for (String id : SetupMap.rows(screen)) addSetupRow(p, screen, id);
+        p.selectLabel(0, row);
+        openPanel(p);
+    }
+
+    /** Opens the screen that holds this row. For returns from a test or a learn screen. */
+    private void openSetupRow(String row) {
+        String screen = SetupMap.screenOf(row);
+        openSetup(screen == null ? SetupMap.CONTROLS : screen, row);
+    }
+
+    private Panel setupPanel(String screen) {
+        String title = SetupMap.title(screen);
+        switch (screen) {
+            case SetupMap.CONTROLS_ADV: return new Panel(this, "ctladv", title);
+            case SetupMap.APPS_ADV: return new Panel(this, "appsadv", title);
+            case SetupMap.LOOK: return new Panel(this, "look", title);
+            case SetupMap.LOOK_ADV: return new Panel(this, "lookadv", title);
+            case SetupMap.SOUND: return new Panel(this, "soundfeel", title);
+            case SetupMap.SOUND_ADV: return new Panel(this, "soundadv", title);
+            case SetupMap.PHONE: return new Panel(this, "phone", title);
+            case SetupMap.PHONE_ADV: return new Panel(this, "phoneadv", title);
+            case SetupMap.SPOTIFY: return new Panel(this, "spotify", title);
+            case SetupMap.PLAY: return new Panel(this, "playontv", title);
+            case SetupMap.NOTES: return new Panel(this, "notes", title);
+            case SetupMap.NOTES_ADV: return new Panel(this, "notesadv", title);
+            case SetupMap.UPDATES: return new Panel(this, "updates", title);
+            case SetupMap.UPDATES_ADV: return new Panel(this, "updadv", title);
+            case SetupMap.TESTS: return new Panel(this, "testmenu", title);
+            case SetupMap.PHONE_TESTS: return new Panel(this, "phonetests", title);
+            case SetupMap.IOS: return new Panel(this, "iosalerts", title);
+            case SetupMap.SYSTEM_ADV: return new Panel(this, "sysadv", title);
+            case SetupMap.BRIGHT: return new Panel(this, "bright", title);
+            case SetupMap.CASTING: return new Panel(this, "casting", title);
+            case SetupMap.CASTING_ADV: return new Panel(this, "castadv", title);
+            default: return new Panel(this, "brightadv", title);
+        }
+    }
+
+    private static Panel.Row rowNamed(Panel p, String label) {
+        for (Panel.Row r : p.rows()) if (label.equals(r.label)) return r;
+        return null;
+    }
+
+    private void addAdvancedRow(Panel p, final String screen) {
+        for (final String s : SetupMap.SCREENS) {
+            if (screen.equals(SetupMap.parent(s)) && SetupMap.ADVANCED.equals(SetupMap.opener(s))) {
+                p.add(new Panel.Row("ADVANCED").sub().ok(() -> openSetup(s, null)));
+                return;
+            }
+        }
+    }
+
+    /** A hold key chooser over TV_KEYS: the values and the current index. */
+    private static String[] holdKeyNames() {
+        String[] n = new String[TV_KEYS.length];
+        for (int i = 0; i < n.length; i++) n[i] = i == 0 ? "OFF" : "HOLD " + TouchVol.holdKeyName(TV_KEYS[i]);
+        return n;
+    }
+
+    private static int holdKeyIndex(int code) {
+        for (int i = 0; i < TV_KEYS.length; i++) if (TV_KEYS[i] == code) return i;
+        return 0;
+    }
+
+    private String psButtonStatus() {
+        String list = a11yList();
+        int st = psStatus();
+        boolean seenSvc = prefs.getBoolean(PsService.PREF_SEEN, false);
+        return PsSetup.statusLine(st, PsSetup.listed(list), a11yOn())
+                + "  //  SEEN ON THE VISOR HOME SCREEN: " + (psSeen ? "YES" : "NO, PRESS IT THERE ONCE")
+                + "  //  SEEN BY THE OVERLAY SERVICE: " + (st != PsSetup.ON && !seenSvc ? "SERVICE NOT RUNNING" : (seenSvc ? "YES" : "NO"))
+                + "  //  " + PsSetup.verdict(st, psSeen, seenSvc);
+    }
+
+    private String dimStatusText() {
+        DimHub hub = DimHub.get(this);
+        return hub.status() + "  //  EXTRA DIM: " + hub.extraStatus + "  //  NIGHT LIGHT: " + hub.nightStatus();
+    }
+
+    private static String warmthText(DimHub dim, int kelvin) {
+        return NightColor.warmText(kelvin) + (dim.clamped(kelvin) ? "  THIS TV STOPS AT 2600K" : "");
+    }
+
+    private void openNightTest(boolean offer) {
+        try { startActivity(new Intent(this, NightTestActivity.class).putExtra(NightTestActivity.EXTRA_OFFER, offer)); }
+        catch (Throwable t) { toast("The test could not open"); }
+    }
+
+    /** One Setup row, by its label. The code of a row is the same wherever SetupMap puts it: same pref key, same effect. */
+    /** 2.37: what one direction of the notification flyout does. */
+    private void flyRow(Panel p, final NoteHub hub, Panel.Row row, int dir) {
+        final String key = FlyoutMap.KEYS[dir];
+        final Panel.Row r = p.add(row.values(hub.flyChoice(dir), FlyoutMap.NAMES));
+        r.change(() -> { prefs.edit().putInt(key, r.sel).apply(); hub.changed(); });
+    }
+
+    /** 2.37: how a control center box is drawn. */
+    private void styleRow(Panel p, Panel.Row row, final String key) {
+        final Panel.Row r = p.add(row.values(KnobMath.style(prefs.getInt(key, KnobMath.KNOB)), KnobMath.STYLE_NAMES));
+        r.change(() -> prefs.edit().putInt(key, r.sel).apply());
+    }
+
+    /** 2.67: which app opens a site's links. Twitch has a row only when there is something to pick. */
+    private void addSiteRow(final Panel p, Panel.Row row, final String site) {
+        final PlayDoor play = PlayDoors.get();
+        if (play == null) return;
+        final java.util.List<String[]> apps = play.siteApps(this, site);
+        final String kept = play.chosenSite(this, site);
+        if ("TWITCH".equals(site) && apps.size() < 2 && kept.isEmpty()) return;
+        final String[] names = new String[apps.size() + 2], values = new String[apps.size() + 2];
+        names[0] = apps.isEmpty() ? "NO APP FOUND" : "NOT PICKED YET";
+        values[0] = "";
+        names[1] = "ASK EVERY TIME";
+        values[1] = "ask";
+        for (int i = 0; i < apps.size(); i++) {
+            values[i + 2] = apps.get(i)[0];
+            names[i + 2] = apps.get(i)[1].toUpperCase(Locale.ROOT);
+        }
+        final int was = Math.max(0, java.util.Arrays.asList(values).indexOf(kept));
+        final Panel.Row pick = p.add(row.values(was, names));
+        pick.change(() -> play.chooseSite(this, site, values[pick.sel]));
+    }
+
+    private void addSetupRow(final Panel p, final String screen, String id) {
+        final DimHub dim = DimHub.get(this);
+        final DimConfig dc = dim.cfg;
+        final NoteHub hub = NoteHub.get(this);
+        switch (id) {
+            case SetupMap.ADVANCED: {
+                // the public build has no updater, so its UPDATES menu has nothing to put there
+                if (SetupMap.UPDATES.equals(screen) && !UpdateService.get(this).available()) {
+                    p.add(new Panel.Row("ABOUT UPDATES").two("THIS BUILD HAS NO INTERNET PERMISSION, SO IT NEVER CONTACTS GITHUB. UPDATE IT BY HAND, SEE docs/updates.md."));
+                } else addAdvancedRow(p, screen);
+                break;
+            }
+            case SetupMap.BUTTONS: {
+                RemapTable t = RemapPrefs.table(prefs);
+                for (int code : RemapKey.STANDARD_FIRST) addRemapRow(p, RemapKey.pack(code, 0, 0, 0), t);
+                for (int i = 0; i < t.size(); i++) {
+                    long k = t.keyAt(i);
+                    if (RemapKey.cls(k) != RemapKey.STANDARD || firstFive(k)) continue;
+                    addRemapRow(p, k, t);
+                }
+                break;
+            }
+
+            // ---------------------------------------------------------- CONTROLS
+            case "REMOTE MODE UI": {
+                // 2.24 remote mode: how the screens adapt while a remote is the last input
+                final Panel.Row rui = p.add(new Panel.Row("REMOTE MODE UI").values(RemoteUi.enabled ? 0 : 1, "AUTO", "OFF"));
+                rui.change(() -> {
+                    prefs.edit().putInt(RemoteBar.PREF_ON, rui.sel).apply();
+                    RemoteBar.load(prefs);
+                    applyRemoteUi();
+                });
+                break;
+            }
+            case "REMOTE MENU KEY": {
+                final Panel.Row rmk = p.add(new Panel.Row("REMOTE MENU KEY").values(RemoteCcKey.clamp(RemoteUi.menuKey), RemoteCcKey.NAMES));
+                rmk.change(() -> {
+                    prefs.edit().putInt(RemoteBar.PREF_KEY, rmk.sel).apply();
+                    RemoteBar.load(prefs);
+                    hud.invalidate();
+                    if (rmk.sel == RemoteCcKey.LEARNED) openMenuKeyLearn();
+                });
+                break;
+            }
+            case "WHEEL STICK": {
+                final Panel.Row sk = p.add(new Panel.Row("WHEEL STICK").values(stickRight ? 0 : 1, "RIGHT", "LEFT"));
+                sk.change(() -> {
+                    stickRight = sk.sel == 0;
+                    prefs.edit().putString("stick", stickRight ? "right" : "left").apply();
+                    hud.setMode(mode, glyphStyle, stickRight, false);
+                });
+                break;
+            }
+            case "GYRO SWAY": {
+                final Panel.Row gy = p.add(new Panel.Row("GYRO SWAY").values(gyroOn ? 1 : 0, "OFF", "ON"));
+                gy.change(() -> {
+                    gyroOn = gy.sel == 1;
+                    prefs.edit().putBoolean("gyro", gyroOn).apply();
+                    updateGyro();
+                });
+                break;
+            }
+            case "TOUCHPAD VOLUME": {
+                // 2.8 touchpad volume: hold a key and drag a finger on the touchpad
+                final Panel.Row tvk = p.add(new Panel.Row("TOUCHPAD VOLUME").values(holdKeyIndex(touchVol.holdKey), holdKeyNames()));
+                tvk.change(() -> { prefs.edit().putInt(TouchVolInput.K_KEY, TV_KEYS[tvk.sel]).apply(); loadTouchVol(); });
+                break;
+            }
+            case "STICK VOLUME": {
+                // 2.10 stick volume: hold a key and spin the right stick
+                final Panel.Row svk = p.add(new Panel.Row("STICK VOLUME").values(holdKeyIndex(stickVol.holdKey), holdKeyNames()));
+                svk.change(() -> { prefs.edit().putInt(StickVolInput.K_KEY, TV_KEYS[svk.sel]).apply(); loadTouchVol(); });
+                break;
+            }
+            case "LEARN A BUTTON":
+                p.add(new Panel.Row("LEARN A BUTTON").sub().ok(this::showRemapLearn));
+                break;
+            case "COMBOS":
+                p.add(new Panel.Row("COMBOS").info(comboSummary()).sub().ok(() -> openCombos(null)));
+                break;
+            case "REMAPS ON": {
+                final Panel.Row ro = p.add(new Panel.Row("REMAPS ON").values(RemapPrefs.master(prefs) ? 1 : 0, "OFF", "ON"));
+                ro.change(() -> prefs.edit().putBoolean(RemapPrefs.KEY_MASTER, ro.sel == 1).apply());
+                break;
+            }
+            case "INPUT LAB":
+                p.add(new Panel.Row("INPUT LAB").sub().ok(this::openInputLab));
+                break;
+
+            // ---------------------------------------------------------- CONTROLS, ADVANCED
+            case "WHEEL STICK SPEED": {
+                final Panel.Row ssp = p.add(new Panel.Row("WHEEL STICK SPEED").values(StickRoute.speedIndex(stickSpeed), StickRoute.SPEED_NAMES));
+                ssp.change(() -> {
+                    stickSpeed = StickRoute.SPEEDS[ssp.sel];
+                    prefs.edit().putInt("stickSpeed", stickSpeed).apply();
+                    dial.detent = StickRoute.detent(stickSpeed);
+                    spinLimit.reset();
+                });
+                break;
+            }
+            case "GYRO SENSOR": {
+                final Panel.Row gs = p.add(new Panel.Row("GYRO SENSOR").info(gyroStatus()));
+                gs.ok(() -> { gs.info = gyroStatus(); p.invalidate(); });
+                break;
+            }
+            case "GYRO DIRECTION": {
+                final Panel.Row gd = p.add(new Panel.Row("GYRO DIRECTION").values(gyroFollow ? 0 : 1, "FOLLOW", "OPPOSITE"));
+                gd.change(() -> {
+                    gyroFollow = gd.sel == 0;
+                    prefs.edit().putString("gyroDir", gyroFollow ? "follow" : "opposite").apply();
+                    if (gyro != null) gyro.follow = gyroFollow;
+                });
+                break;
+            }
+            case "GYRO STRENGTH": {
+                final Panel.Row gst = p.add(new Panel.Row("GYRO STRENGTH").slider(25, 200, 25, gyroStrength));
+                gst.change(() -> {
+                    gyroStrength = gst.val;
+                    prefs.edit().putInt("gyroStrength", gyroStrength).apply();
+                    if (gyro != null) gyro.filter.scale = gyroStrength / 100f;
+                });
+                break;
+            }
+            case "TOUCHPAD DIRECTION": {
+                final Panel.Row tvd = p.add(new Panel.Row("TOUCHPAD DIRECTION").values(touchVol.dir, "UP AND DOWN", "LEFT AND RIGHT"));
+                tvd.change(() -> { prefs.edit().putInt(TouchVolInput.K_DIR, tvd.sel).apply(); loadTouchVol(); });
+                break;
+            }
+            case "TOUCHPAD SENSITIVITY": {
+                String[] sens = new String[TouchVol.SENS_STEPS.length];
+                for (int i = 0; i < sens.length; i++) sens[i] = TouchVol.sensName(i);
+                final Panel.Row tvs = p.add(new Panel.Row("TOUCHPAD SENSITIVITY").values(touchVol.sens, sens));
+                tvs.change(() -> { prefs.edit().putInt(TouchVolInput.K_SENS, tvs.sel).apply(); loadTouchVol(); });
+                break;
+            }
+            case "TOUCHPAD INVERT": {
+                final Panel.Row tvi = p.add(new Panel.Row("TOUCHPAD INVERT").values(touchVol.invert ? 1 : 0, "OFF", "ON"));
+                tvi.change(() -> { prefs.edit().putBoolean(TouchVolInput.K_INV, tvi.sel == 1).apply(); loadTouchVol(); });
+                break;
+            }
+            case "TOUCHPAD SEEN": {
+                final Panel.Row tvz = p.add(new Panel.Row("TOUCHPAD SEEN").two(touchSeenText()));
+                tvz.ok(() -> { tvz.info = touchSeenText(); p.invalidate(); });
+                break;
+            }
+            case "STICK VOLUME SPEED": {
+                final Panel.Row svs = p.add(new Panel.Row("STICK VOLUME SPEED").values(stickVol.speed, StickVol.SPEED_NAMES));
+                svs.change(() -> { prefs.edit().putInt(StickVolInput.K_SPEED, svs.sel).apply(); loadTouchVol(); });
+                break;
+            }
+            case "STICK VOLUME INVERT": {
+                final Panel.Row svi = p.add(new Panel.Row("STICK VOLUME INVERT").values(stickVol.invert ? 1 : 0, "OFF", "ON"));
+                svi.change(() -> { prefs.edit().putBoolean(StickVolInput.K_INV, svi.sel == 1).apply(); loadTouchVol(); });
+                break;
+            }
+            case "BRIGHTNESS KEY": {
+                final Panel.Row bk = p.add(new Panel.Row("BRIGHTNESS KEY").values(holdKeyIndex(dc.holdKey), holdKeyNames()));
+                bk.change(() -> { prefs.edit().putInt(DimConfig.K_KEY, TV_KEYS[bk.sel]).apply(); dim.reload(); });
+                break;
+            }
+            case "BRIGHTNESS STICK": {
+                final Panel.Row bs = p.add(new Panel.Row("BRIGHTNESS STICK").values(dc.stickMode, DimStick.MODE_NAMES));
+                bs.change(() -> { prefs.edit().putInt(DimConfig.K_STICK, bs.sel).apply(); dim.reload(); });
+                break;
+            }
+            case "BRIGHTNESS INVERT": {
+                final Panel.Row bi = p.add(new Panel.Row("BRIGHTNESS INVERT").values(dc.invert ? 1 : 0, "OFF", "ON"));
+                bi.change(() -> { prefs.edit().putBoolean(DimConfig.K_INVERT, bi.sel == 1).apply(); dim.reload(); });
+                break;
+            }
+            case "EXPAND KEY":
+                p.add(new Panel.Row("EXPAND KEY").info(ExpandKey.prefText(hub.expandPref())).sub().ok(this::openExpandKey));
+                break;
+            case "REMAP OUTSIDE VISOR":
+                p.add(new Panel.Row("REMAP OUTSIDE VISOR").info(psStatus() == PsSetup.ON ? "ON" : "OFF, NEEDS THE OVERLAY SERVICE"));
+                break;
+            case "REMAP IN GAMES": {
+                final Panel.Row rg = p.add(new Panel.Row("REMAP IN GAMES").values(prefs.getBoolean(RemapTable.KEY_GAMES, false) ? 1 : 0, "OFF", "ON"));
+                rg.change(() -> prefs.edit().putBoolean(RemapTable.KEY_GAMES, rg.sel == 1).apply());
+                break;
+            }
+            case "RESET ALL REMAPS":
+                p.add(new Panel.Row("RESET ALL REMAPS").danger().confirm("PRESS OK AGAIN TO RESET ALL REMAPS").ok(() -> {
+                    int n = RemapPrefs.resetAll(prefs);
+                    reloadRemap();
+                    toast(n == 0 ? "Nothing was remapped. Advanced switches are off." : "All button remaps reset (" + n + ")");
+                    openSetup(SetupMap.CONTROLS_ADV, "RESET ALL REMAPS");
+                }));
+                break;
+            case "ADVANCED REMAP":
+                p.add(new Panel.Row("ADVANCED REMAP").sub().ok(() -> showRemapWarning(false)));
+                break;
+            case "PS BUTTON STATUS":
+                p.add(new Panel.Row("PS BUTTON STATUS").two(psButtonStatus()));
+                break;
+            case "OPENING APPS FROM THE OVERLAY": {
+                String l = prefs.getString(PsService.PREF_LAUNCH, "");
+                p.add(new Panel.Row("OPENING APPS FROM THE OVERLAY").info("ok".equals(l) ? "WORKS" : ("blocked".equals(l) ? "BLOCKED BY ANDROID" : "NOT TRIED YET")));
+                break;
+            }
+            case "SHOW ENABLE COMMANDS":
+                p.add(new Panel.Row("SHOW ENABLE COMMANDS").sub().ok(this::openPsCommands));
+                break;
+            case "TEST PS OVERLAY":
+                p.add(new Panel.Row("TEST PS OVERLAY").ok(() -> {
+                    PsService s = PsService.live;
+                    if (s == null) { fx(SoundMap.ERROR); toast("The PS overlay service is not running. See SHOW ENABLE COMMANDS."); return; }
+                    if (!s.openTest()) { fx(SoundMap.ERROR); toast("The overlay window could not open"); }
+                }));
+                break;
+            case "OVERLAY CAPTURE": {
+                final Panel.Row cap = p.add(new Panel.Row("OVERLAY CAPTURE").values(prefs.getBoolean(PsService.PREF_CAPTURE, true) ? 1 : 0, "OFF", "ON"));
+                cap.change(() -> prefs.edit().putBoolean(PsService.PREF_CAPTURE, cap.sel == 1).apply());
+                break;
+            }
+            case "GAMES KEEP THE PS BUTTON": {
+                final Panel.Row gk = p.add(new Panel.Row("GAMES KEEP THE PS BUTTON").values(prefs.getBoolean(PsRules.KEY_GAMES, true) ? 1 : 0, "OFF", "ON"));
+                gk.change(() -> prefs.edit().putBoolean(PsRules.KEY_GAMES, gk.sel == 1).apply());
+                break;
+            }
+            case "POINTER SEEN": {
+                final Panel.Row pseen = p.add(new Panel.Row("POINTER SEEN").info(pointerStatus()));
+                pseen.ok(() -> { pseen.info = pointerStatus(); p.invalidate(); });
+                break;
+            }
+
+            // ---------------------------------------------------------- APPS AND GAMES
+            case "ADD APP":
+                p.add(new Panel.Row("ADD APP").sub().ok(this::openAddApp));
+                break;
+            case "SHOW ALL APPS": {
+                final Panel.Row sa = p.add(new Panel.Row("SHOW ALL APPS").values(showAll ? 1 : 0, "OFF", "ON"));
+                sa.change(() -> {
+                    showAll = sa.sel == 1;
+                    prefs.edit().putBoolean("showAll", showAll).apply();
+                    refresh(true);
+                });
+                break;
+            }
+            case "SHOW HIDDEN APPS": {
+                final Panel.Row sh = p.add(new Panel.Row("SHOW HIDDEN APPS").values(showHidden ? 1 : 0, "OFF", "ON"));
+                sh.change(() -> {
+                    showHidden = sh.sel == 1;
+                    prefs.edit().putBoolean("showHidden", showHidden).apply();
+                    AppStore.App a = mainIdx < list.size() ? list.get(mainIdx) : null;
+                    rebuildLists(a == null ? null : a.key);
+                });
+                break;
+            }
+            case "RECENT APPS IN DOCK": {
+                final Panel.Row rd = p.add(new Panel.Row("RECENT APPS IN DOCK").values(recentsOn ? 1 : 0, "OFF", "ON"));
+                rd.change(() -> { recentsOn = rd.sel == 1; prefs.edit().putBoolean("recentsDock", recentsOn).apply(); refreshDock(); });
+                break;
+            }
+            case "GAME PROFILES":
+                p.add(new Panel.Row("GAME PROFILES").info(profileSummary()).sub().ok(() -> openProfiles(null)));
+                break;
+            case "PERFORMANCE MODE":
+                p.add(new Panel.Row("PERFORMANCE MODE").info(PerfMode.NAMES[PerfRunner.mode(prefs)]).sub().ok(() -> openPerf(null)));
+                break;
+            case "CONTROL CENTER TILES":
+                p.add(new Panel.Row("CONTROL CENTER TILES").info(ccSummary()).sub().ok(() -> openPsMenu(null)));
+                break;
+            case "RECENT COUNT": {
+                final Panel.Row rc = p.add(new Panel.Row("RECENT COUNT").slider(0, Recents.MAX_SHOW, 1, recentsCount));
+                rc.change(() -> { recentsCount = rc.val; prefs.edit().putInt("recentsCount", recentsCount).apply(); refreshDock(); });
+                break;
+            }
+            case "RECENTS SOURCE": {
+                final Panel.Row rs2 = p.add(new Panel.Row("RECENTS SOURCE").values(recentsSystem ? 1 : 0, "VISOR", "SYSTEM USAGE"));
+                rs2.change(() -> {
+                    recentsSystem = rs2.sel == 1;
+                    prefs.edit().putString("recentsSrc", recentsSystem ? "system" : "deck").apply();
+                    Panel.Row u = rowNamed(p, "USAGE ACCESS");
+                    if (u != null) u.info = usageStatus();
+                    p.invalidate();
+                    refreshRecents();
+                });
+                break;
+            }
+            case "USAGE ACCESS": {
+                final Panel.Row usage = p.add(new Panel.Row("USAGE ACCESS").two(usageStatus()));
+                usage.ok(() -> {
+                    usageGranted = SysUsage.granted(this);
+                    usage.info = usageStatus();
+                    p.invalidate();
+                    refreshRecents();
+                });
+                break;
+            }
+            case "PS BUTTON APPS":
+                p.add(new Panel.Row("PS BUTTON APPS").sub().ok(() -> openPsApps(0)));
+                break;
+            case "PROTECTED APPS":
+                p.add(new Panel.Row("PROTECTED APPS").info(String.valueOf(ccHost.protectUser().size())));
+                break;
+            case "CLEAR PROTECT LIST":
+                p.add(new Panel.Row("CLEAR PROTECT LIST").ok(() -> { ccHost.saveProtect(new java.util.HashSet<String>()); openSetup(SetupMap.APPS_ADV, "PROTECTED APPS"); }));
+                break;
+            case "RESET LAYOUT":
+                p.add(new Panel.Row("RESET LAYOUT").danger().confirm("PRESS OK AGAIN TO RESET").ok(() -> {
+                    store.resetLayout();
+                    rebuildLists(null);
+                    refresh(true);
+                    toast("Layout reset");
+                }));
+                break;
+
+            // ---------------------------------------------------------- SYSTEM
+            case "LOOK":
+                p.add(new Panel.Row("LOOK").info(Ui.THEMES[themeIdx].name).sub().ok(() -> openSetup(SetupMap.LOOK, null)));
+                break;
+            case "SOUND AND FEEL":
+                p.add(new Panel.Row("SOUND AND FEEL").info(packName.isEmpty() ? "BUILT-IN" : packName.toUpperCase(Locale.ROOT)).sub().ok(() -> openSetup(SetupMap.SOUND, null)));
+                break;
+            case "PHONE LINK": {
+                if (SetupMap.SYSTEM.equals(screen)) {
+                    p.add(new Panel.Row("PHONE LINK").info(prefs.getBoolean(NoteHub.P_LINK, false) ? "ON" : "OFF").sub().ok(() -> openSetup(SetupMap.PHONE, null)));
+                    break;
+                }
+                final Panel.Row link = p.add(new Panel.Row("PHONE LINK").values(prefs.getBoolean(NoteHub.P_LINK, false) ? 1 : 0, "OFF", "ON"));
+                link.change(() -> {
+                    prefs.edit().putBoolean(NoteHub.P_LINK, link.sel == 1).apply();
+                    noteRefresh(p, "PHONE LINK", 600);
+                });
+                break;
+            }
+            case "NOTIFICATIONS":
+                p.add(new Panel.Row("NOTIFICATIONS").info(noteSummary()).sub().ok(() -> openSetup(SetupMap.NOTES, null)));
+                break;
+            case "CASTING":
+                if (AirControl.available(this)) {
+                    AirControl.migrate(prefs);
+                    int on = (AirControl.mode(prefs) == AirConfig.OFF ? 0 : 1) + (AirControl.miraMode(prefs) == AirConfig.OFF ? 0 : 1);
+                    p.add(new Panel.Row("CASTING").info(on == 0 ? "OFF" : on + " OF 2 ON").sub().ok(() -> openSetup(SetupMap.CASTING, null)));
+                }
+                break;
+            case "AIRPLAY": {
+                final Panel.Row air = p.add(new Panel.Row("AIRPLAY").values(AirControl.mode(prefs), AirConfig.MODE_NAMES));
+                air.change(() -> {
+                    AirControl.setMode(this, prefs, air.sel);
+                    offerCastCheck(p, air.sel);
+                    noteRefresh(p, "AIRPLAY", 900);
+                });
+                break;
+            }
+            case "MIRACAST (WINDOWS)": {
+                final Panel.Row mira = p.add(new Panel.Row("MIRACAST (WINDOWS)").values(AirControl.miraMode(prefs), AirConfig.MODE_NAMES));
+                mira.change(() -> {
+                    AirControl.setMiraMode(this, prefs, mira.sel);
+                    offerCastCheck(p, mira.sel);
+                    noteRefresh(p, "MIRACAST (WINDOWS)", 900);
+                });
+                break;
+            }
+            case "RECEIVER NAME": {
+                final String[] names = AirConfig.nameChoices(AirControl.name(prefs));
+                final Panel.Row name = p.add(new Panel.Row("RECEIVER NAME").values(AirConfig.indexOf(names, AirControl.name(prefs)), names));
+                name.change(() -> {
+                    prefs.edit().putString(AirConfig.P_NAME, names[name.sel]).apply();
+                    AirControl.sync(this, prefs);
+                });
+                break;
+            }
+            case "TYPE A NAME":
+                p.add(new Panel.Row("TYPE A NAME").info(AirControl.name(prefs)).ok(this::typeName));
+                break;
+            case "REQUIRE CODE": {
+                // 2.46: without the PS menu service a code can only be shown on Deck's home
+                final Panel.Row code = p.add(new Panel.Row("REQUIRE CODE").values(prefs.getBoolean(AirConfig.P_CODE, false) ? 1 : 0,
+                        "OFF", PsService.live != null ? "ON" : "ON (VISOR HOME ONLY)"));
+                code.change(() -> {
+                    prefs.edit().putBoolean(AirConfig.P_CODE, code.sel == 1).apply();
+                    AirControl.sync(this, prefs);
+                });
+                break;
+            }
+            case "STATUS":
+                p.add(new Panel.Row("STATUS").two((AirControl.status(this, prefs) + AirControl.serviceNote(prefs, PsService.live != null))
+                        .toUpperCase(Locale.ROOT)).ok(() -> openSetup(SetupMap.CASTING, "STATUS")));
+                break;
+            case "RESOLUTION": {
+                final Panel.Row res = p.add(new Panel.Row("RESOLUTION").values(AirControl.res(prefs), AirConfig.RES_NAMES));
+                res.change(() -> AirControl.setRes(this, prefs, res.sel));
+                break;
+            }
+            case "PICTURE TIMING": {
+                final Panel.Row time = p.add(new Panel.Row("PICTURE TIMING")
+                        .values(prefs.getBoolean(AirConfig.P_SMOOTH, false) ? 1 : 0, AirConfig.TIMING_NAMES));
+                time.change(() -> {
+                    prefs.edit().putBoolean(AirConfig.P_SMOOTH, time.sel == 1).apply();
+                    AirControl.sync(this, prefs);
+                });
+                break;
+            }
+            case "CAST CHECK":
+                p.add(new Panel.Row("CAST CHECK").info("WHAT THIS TV CAN DO").sub().ok(() -> openCastCheck(null)));
+                break;
+            case "PICTURE FIT": {
+                final Panel.Row fit = p.add(new Panel.Row("PICTURE FIT").values(AirControl.fit(prefs), AirConfig.FIT_NAMES));
+                fit.change(() -> {
+                    prefs.edit().putInt(AirConfig.P_FIT, fit.sel).apply();
+                    AirControl.sync(this, prefs);
+                });
+                break;
+            }
+            case "OVERSCAN SIZE":
+                overscanRow(p, new Panel.Row("OVERSCAN SIZE"), AirConfig.P_OVER);
+                break;
+            case "OVERSCAN WIDTH":
+                overscanRow(p, new Panel.Row("OVERSCAN WIDTH"), AirConfig.P_OVER_W);
+                break;
+            case "OVERSCAN HEIGHT":
+                overscanRow(p, new Panel.Row("OVERSCAN HEIGHT"), AirConfig.P_OVER_H);
+                break;
+            case "RESET OVERSCAN":
+                p.add(new Panel.Row("RESET OVERSCAN").ok(() -> {
+                    prefs.edit().remove(AirConfig.P_OVER).remove(AirConfig.P_OVER_W).remove(AirConfig.P_OVER_H).apply();
+                    AirControl.sync(this, prefs);
+                    openSetup(SetupMap.CASTING_ADV, "RESET OVERSCAN");
+                }));
+                break;
+            case "H.265": {
+                final Panel.Row hevc = p.add(new Panel.Row("H.265").values(prefs.getBoolean(AirConfig.P_H265, false) ? 1 : 0, "OFF", "ON"));
+                hevc.change(() -> {
+                    prefs.edit().putBoolean(AirConfig.P_H265, hevc.sel == 1).apply();
+                    AirControl.sync(this, prefs);
+                });
+                break;
+            }
+            case "AUDIO LATENCY": {
+                String[] ms = new String[AirConfig.DELAYS_MS.length];
+                for (int i = 0; i < ms.length; i++) ms[i] = AirConfig.DELAYS_MS[i] + " MS";
+                final Panel.Row lat = p.add(new Panel.Row("AUDIO LATENCY")
+                        .values(AirConfig.delayIndex(prefs.getInt(AirConfig.P_DELAY, AirConfig.DELAY_DEFAULT_MS)), ms));
+                lat.change(() -> {
+                    prefs.edit().putInt(AirConfig.P_DELAY, AirConfig.DELAYS_MS[lat.sel]).apply();
+                    AirControl.sync(this, prefs);
+                });
+                break;
+            }
+            case "LOG":
+                p.add(new Panel.Row("LOG").sub().ok(() -> openAirLog(null)));
+                break;
+            case "UPDATES":
+                p.add(new Panel.Row("UPDATES").info(UpdateService.get(this).summary()).sub().ok(() -> openUpdates(null)));
+                break;
+            case "ADB LAB":
+                p.add(new Panel.Row("ADB LAB").info("CONNECT AND SETUP").sub().ok(() -> openAdbHome(null)));
+                break;
+            case "TESTS":
+                p.add(new Panel.Row("TESTS").sub().ok(() -> openSetup(SetupMap.TESTS, null)));
+                break;
+            case "DIAGNOSTICS":
+                // the public build has none of the phone checks, so it has no page for them
+                if (PointerDoors.get() == null && PlayDoors.get() == null && IosDoors.get() == null) break;
+                p.add(new Panel.Row("DIAGNOSTICS").sub().ok(() -> openSetup(SetupMap.PHONE_TESTS, null)));
+                break;
+            case "PLAY ON TV":
+                // 2.67: the player and the site apps have a page of their own. The public build has none of it
+                if (PlayDoors.get() == null) break;
+                p.add(new Panel.Row("PLAY ON TV").sub().ok(() -> openSetup(SetupMap.PLAY, null)));
+                break;
+            case "SPOTIFY": {
+                // the public build has no such tile and so no page
+                final PageTile spot = PageTile.create(this);
+                if (spot != null) p.add(new Panel.Row("SPOTIFY").info(spot.signedIn() ? "SIGNED IN" : "NOT SIGNED IN").sub().ok(() -> openSetup(SetupMap.SPOTIFY, null)));
+                break;
+            }
+            case "VERSION":
+                p.add(new Panel.Row("VERSION").info(appVersion()));
+                break;
+            case "TUTORIAL":
+                p.add(new Panel.Row("TUTORIAL").info(tutorialSummary()).sub().ok(() -> openTutorial(false)));
+                break;
+
+            // ---------------------------------------------------------- SYSTEM, LOOK
+            case "LAYOUT": {
+                final Panel.Row layout = p.add(new Panel.Row("LAYOUT").values(grid ? 1 : 0, "WHEEL", "GRID"));
+                layout.change(() -> setLayout(layout.sel == 1));
+                break;
+            }
+            case "THEME": {
+                String[] names = new String[Ui.THEMES.length];
+                for (int i = 0; i < names.length; i++) names[i] = Ui.THEMES[i].name;
+                final Panel.Row theme = p.add(new Panel.Row("THEME").values(themeIdx, names).swatch());
+                theme.change(() -> {
+                    themeIdx = theme.sel;
+                    prefs.edit().putInt("theme", themeIdx).apply();
+                    applyTheme();
+                });
+                break;
+            }
+            case "CUSTOM COLORS":
+                p.add(new Panel.Row("CUSTOM COLORS").sub().ok(this::openCustomColors));
+                break;
+            case "CLOCK": {
+                final Panel.Row clk = p.add(new Panel.Row("CLOCK").values(clock24 ? 1 : 0, "12 HOUR", "24 HOUR"));
+                clk.change(() -> {
+                    clock24 = clk.sel == 1;
+                    prefs.edit().putBoolean("clock24", clock24).apply();
+                    updateClock();
+                });
+                break;
+            }
+            case "CLOCK SECONDS": {
+                final Panel.Row csec = p.add(new Panel.Row("CLOCK SECONDS").values(clockSec ? 1 : 0, "OFF", "ON"));
+                csec.change(() -> {
+                    clockSec = csec.sel == 1;
+                    prefs.edit().putBoolean("clockSec", clockSec).apply();
+                    restartClock();
+                });
+                break;
+            }
+            case "STATS PANEL": {
+                final Panel.Row st = p.add(new Panel.Row("STATS PANEL").values(statsOn ? 1 : 0, "OFF", "ON"));
+                st.change(() -> setStats(st.sel == 1));
+                break;
+            }
+            case "WALLPAPER": {
+                // 2.7 wallpapers: the chooser applies live behind this panel
+                final String[] wpacks = Wallpapers.list(wallDir);
+                final Panel.Row wp = p.add(new Panel.Row("WALLPAPER").values(Wallpapers.choiceIndex(wallSel, wpacks), Wallpapers.choices(wpacks)));
+                wp.change(() -> {
+                    wallSel = Wallpapers.selFor(wp.sel, wpacks);
+                    prefs.edit().putString("wallpaper", wallSel).apply();
+                    applyWallpaper();
+                    p.invalidate();
+                });
+                break;
+            }
+            case "ICON MODE": {
+                final Panel.Row im = p.add(new Panel.Row("ICON MODE").values(IconCache.originalMode ? 1 : 0, "SHARPER", "ORIGINAL"));
+                im.change(() -> {
+                    IconCache.originalMode = im.sel == 1;
+                    prefs.edit().putInt("iconMode", im.sel).apply();
+                    reloadIcons();
+                });
+                break;
+            }
+            case "ICON PACK": {
+                final String[] ipacks = IconPacks.list(iconsDir);
+                String[] ichoices = new String[ipacks.length + 1];
+                ichoices[0] = "NONE (APP ICONS)";
+                int isel = 0;
+                for (int i = 0; i < ipacks.length; i++) {
+                    ichoices[i + 1] = ipacks[i].toUpperCase(Locale.ROOT);
+                    if (ipacks[i].equals(iconPack)) isel = i + 1;
+                }
+                final Panel.Row ip = p.add(new Panel.Row("ICON PACK").values(isel, ichoices));
+                ip.change(() -> {
+                    setIconPack(ip.sel == 0 ? "" : ipacks[ip.sel - 1]);
+                    reloadIcons();
+                    p.invalidate();
+                });
+                break;
+            }
+            case "SCREENSAVER":
+                p.add(new Panel.Row("SCREENSAVER").info(saverSummary()).sub().ok(() -> openSaver(null)));
+                break;
+            case "BRIGHTNESS AND NIGHT LIGHT":
+                p.add(new Panel.Row("BRIGHTNESS AND NIGHT LIGHT").info(brightSummary()).sub().ok(() -> openSetup(SetupMap.BRIGHT, null)));   // 2.31
+                break;
+            case "TRANSITION": {
+                final Panel.Row trIn = p.add(new Panel.Row("TRANSITION").values(TransitionStyle.clampIn(prefs.getInt(TransitionStyle.PREF_IN, TransitionStyle.FADE)), TransitionStyle.NAMES));
+                trIn.change(() -> prefs.edit().putInt(TransitionStyle.PREF_IN, trIn.sel).apply());
+                break;
+            }
+            case "REDUCE EFFECTS": {
+                final Panel.Row red = p.add(new Panel.Row("REDUCE EFFECTS").values(reduce ? 1 : 0, "OFF", "ON"));
+                red.change(() -> {
+                    reduce = red.sel == 1;
+                    prefs.edit().putBoolean("reduce", reduce).apply();
+                    applyEffects();
+                    p.setReduce(reduce);
+                    // an animated wallpaper is decoded again: its first frame as a still under Reduce effects, the animation without
+                    if (wallSpec != null && wallSpec.type == WallpaperSpec.ANIMATED) applyWallpaper();
+                });
+                break;
+            }
+
+            // ---------------------------------------------------------- SYSTEM, LOOK, ADVANCED
+            case "THEME EDITOR":
+                p.add(new Panel.Row("THEME EDITOR").sub().ok(() -> openThemeEditor(null)));
+                break;
+            case "SECOND CLOCK ZONE": {
+                String[] zoneNames = new String[ClockFmt.ZONE_NAMES.length + 1];
+                zoneNames[0] = "OFF";
+                System.arraycopy(ClockFmt.ZONE_NAMES, 0, zoneNames, 1, ClockFmt.ZONE_NAMES.length);
+                final Panel.Row z2 = p.add(new Panel.Row("SECOND CLOCK ZONE").values(ClockFmt.zoneIndex(clock2) + 1, zoneNames));
+                z2.change(() -> {
+                    clock2 = z2.sel == 0 ? "" : ClockFmt.ZONE_IDS[z2.sel - 1];
+                    prefs.edit().putString("clock2", clock2).apply();
+                    applyClockZone();
+                    restartClock();
+                });
+                break;
+            }
+            case "WALLPAPER OPTIONS":
+                p.add(new Panel.Row("WALLPAPER OPTIONS").sub().disabled(!Wallpapers.isPack(wallSel)).ok(() -> openWallpaperOptions(null)));
+                break;
+            case "WALLPAPER STATUS":
+                wallStatRow = p.add(new Panel.Row("WALLPAPER STATUS").two(wallStatus));
+                wallStatPanel = p;
+                break;
+            case "WALLPAPER FOLDER":
+                p.add(new Panel.Row("WALLPAPER FOLDER").two("Android/data/" + getPackageName() + "/files/wallpapers  (PACK FOLDERS OR .ZIP FILES)"));
+                break;
+            case "RELOAD WALLPAPERS":
+                p.add(new Panel.Row("RELOAD WALLPAPERS").ok(() -> installWallpaperZips(false, true, () -> {
+                    if (panel == p && !p.closing) openSetup(SetupMap.LOOK_ADV, "RELOAD WALLPAPERS");
+                })));
+                break;
+            case "ICON PACK STATUS":
+                p.add(new Panel.Row("ICON PACK STATUS").two(iconPackStatus()));
+                break;
+            case "RELOAD ICONS":
+                p.add(new Panel.Row("RELOAD ICONS").ok(() -> installIconZips(false, () -> {
+                    toast("Icons reloaded");
+                    // reopen so the status row is current
+                    if (panel == p && !p.closing) openSetup(SetupMap.LOOK_ADV, "RELOAD ICONS");
+                })));
+                break;
+            case "CUSTOM ICON FOLDER":
+                p.add(new Panel.Row("CUSTOM ICON FOLDER").two("Android/data/" + getPackageName() + "/files/icons  (<PACKAGE>.PNG OR .WEBP, OR AN ICON PACK .ZIP)"));
+                break;
+            case "TRANSITION OUT": {
+                final Panel.Row trOut = p.add(new Panel.Row("TRANSITION OUT").values(TransitionStyle.clampOut(prefs.getInt(TransitionStyle.PREF_OUT, 0)), TransitionStyle.OUT_NAMES));
+                trOut.change(() -> prefs.edit().putInt(TransitionStyle.PREF_OUT, trOut.sel).apply());
+                break;
+            }
+            case "CLEAR ANIMATION": {
+                final Panel.Row clr = p.add(new Panel.Row("CLEAR ANIMATION").values(hub.clearMode(), NoteClear.NAMES));
+                clr.change(() -> prefs.edit().putInt(NoteHub.P_CLEAR, clr.sel).apply());
+                break;
+            }
+            case "FLYOUT UP": flyRow(p, hub, new Panel.Row("FLYOUT UP"), NoteFlyout.UP); break;
+            case "FLYOUT DOWN": flyRow(p, hub, new Panel.Row("FLYOUT DOWN"), NoteFlyout.DOWN); break;
+            case "FLYOUT LEFT": flyRow(p, hub, new Panel.Row("FLYOUT LEFT"), NoteFlyout.LEFT); break;
+            case "FLYOUT RIGHT": flyRow(p, hub, new Panel.Row("FLYOUT RIGHT"), NoteFlyout.RIGHT); break;
+            case "CONTROL CENTER VOLUME STYLE": styleRow(p, new Panel.Row("CONTROL CENTER VOLUME STYLE"), KnobMath.K_VOL_STYLE); break;
+            case "CONTROL CENTER BRIGHTNESS STYLE": styleRow(p, new Panel.Row("CONTROL CENTER BRIGHTNESS STYLE"), KnobMath.K_BRIGHT_STYLE); break;
+            case "KNOB DIRECTION": {
+                final Panel.Row kd = p.add(new Panel.Row("KNOB DIRECTION").values(prefs.getInt(KnobMath.K_KNOB_DIR, 0), KnobMath.DIR_NAMES));
+                kd.change(() -> prefs.edit().putInt(KnobMath.K_KNOB_DIR, kd.sel).apply());
+                break;
+            }
+            case "FLYOUT ARROWS": {
+                final Panel.Row flyArrows = p.add(new Panel.Row("FLYOUT ARROWS").values(hub.arrowsOn() ? 1 : 0, "OFF", "ON"));
+                flyArrows.change(() -> { prefs.edit().putBoolean(NoteHub.P_ARROWS, flyArrows.sel == 1).apply(); hub.changed(); });
+                break;
+            }
+            case "OPTIONS FLYOUT":
+                p.add(new Panel.Row("OPTIONS FLYOUT").info(animSummary()).sub().ok(() -> openAnimOptions(null)));
+                break;
+            case "PAN DIRECTION": {
+                final Panel.Row pd = p.add(new Panel.Row("PAN DIRECTION").values(panFollow ? 0 : 1, "FOLLOW", "OPPOSITE"));
+                pd.change(() -> {
+                    panFollow = pd.sel == 0;
+                    prefs.edit().putString("panDir", panFollow ? "follow" : "opposite").apply();
+                    pan.dir = panFollow ? 1 : -1;
+                });
+                break;
+            }
+            case "POINTER EFFECTS": {
+                final Panel.Row pf = p.add(new Panel.Row("POINTER EFFECTS").values(pointerFx ? 1 : 0, "OFF", "ON"));
+                pf.change(() -> { pointerFx = pf.sel == 1; prefs.edit().putBoolean("pointerFx", pointerFx).apply(); });
+                break;
+            }
+            case "EFFECT STRENGTH": {
+                final Panel.Row es = p.add(new Panel.Row("EFFECT STRENGTH").slider(0, 100, 10, pointerStrength));
+                es.change(() -> { pointerStrength = es.val; prefs.edit().putInt("pointerStrength", pointerStrength).apply(); });
+                break;
+            }
+            case "GLOW SIZE": {
+                final Panel.Row gz = p.add(new Panel.Row("GLOW SIZE").slider(50, 150, 10, glowSize));
+                gz.change(() -> {
+                    glowSize = gz.val;
+                    prefs.edit().putInt("glowSize", glowSize).apply();
+                    float gr = glowRadius();
+                    root.put(glow, 0, 0, gr * 2, gr * 2);
+                });
+                break;
+            }
+            case "THEMED CURSOR": {
+                final Panel.Row tc = p.add(new Panel.Row("THEMED CURSOR").values(themedCursor ? 1 : 0, "OFF", "ON"));
+                tc.change(() -> { themedCursor = tc.sel == 1; prefs.edit().putBoolean("themedCursor", themedCursor).apply(); applyCursorIcon(); });
+                break;
+            }
+            case "HIDE SYSTEM CURSOR": {
+                final Panel.Row hc = p.add(new Panel.Row("HIDE SYSTEM CURSOR").values(hideCursor ? 1 : 0, "OFF", "ON"));
+                hc.change(() -> { hideCursor = hc.sel == 1; prefs.edit().putBoolean("hideCursor", hideCursor).apply(); applyCursorIcon(); });
+                break;
+            }
+
+            // ---------------------------------------------------------- SYSTEM, SOUND AND FEEL
+            case "SOUND PACK": {
+                final String[] packDirs = sounds.listPacks();
+                String[] choices = new String[packDirs.length + 1];
+                choices[0] = "BUILT-IN";
+                int sel = 0;
+                for (int i = 0; i < packDirs.length; i++) {
+                    choices[i + 1] = packDirs[i].toUpperCase(Locale.ROOT);
+                    if (packDirs[i].equals(packName)) sel = i + 1;
+                }
+                final Panel.Row pk = p.add(new Panel.Row("SOUND PACK").values(sel, choices));
+                pk.change(() -> {
+                    packName = pk.sel == 0 ? "" : packDirs[pk.sel - 1];
+                    prefs.edit().putString("soundPack", packName).apply();
+                    sounds.loadPack(packName, true);
+                    p.invalidate();
+                    if (needsMatch(packName)) toast("Sounds not matched yet. Open Install pack.");
+                });
+                break;
+            }
+            case "VOLUME": {
+                final Panel.Row vol = p.add(new Panel.Row("VOLUME").slider(0, 100, 10, volume));
+                vol.change(() -> {
+                    volume = vol.val;
+                    sounds.master = volume / 100f;
+                    prefs.edit().putInt("volume", volume).apply();
+                });
+                break;
+            }
+            case "MUTE": {
+                final Panel.Row mu = p.add(new Panel.Row("MUTE").values(sounds.mute ? 1 : 0, "OFF", "ON"));
+                mu.change(() -> {
+                    sounds.mute = mu.sel == 1;
+                    prefs.edit().putBoolean("mute", sounds.mute).apply();
+                });
+                break;
+            }
+            case "NOTE SOUND": {
+                final Panel.Row snd = p.add(new Panel.Row("NOTE SOUND").values(prefs.getBoolean(NoteHub.P_SOUND, true) ? 1 : 0, "OFF", "ON"));
+                snd.change(() -> prefs.edit().putBoolean(NoteHub.P_SOUND, snd.sel == 1).apply());
+                break;
+            }
+            case "HAPTICS": {
+                final Panel.Row hp = p.add(new Panel.Row("HAPTICS").values(hapticsOn ? 1 : 0, "OFF", "ON"));
+                hp.change(() -> { hapticsOn = hp.sel == 1; prefs.edit().putBoolean("haptics", hapticsOn).apply(); haptic(HapticPatterns.TOGGLE); });
+                break;
+            }
+            case "RUMBLE STRENGTH": {
+                int rs = 0;
+                for (int i = 0; i < HapticPatterns.STRENGTHS.length; i++) if (HapticPatterns.STRENGTHS[i] == rumble) rs = i;
+                final Panel.Row rb = p.add(new Panel.Row("RUMBLE STRENGTH").values(rs, "OFF", "25%", "50%", "75%", "100%"));
+                rb.change(() -> {
+                    rumble = HapticPatterns.STRENGTHS[rb.sel];
+                    prefs.edit().putInt("rumble", rumble).apply();
+                    haptic(HapticPatterns.SELECT);
+                });
+                break;
+            }
+            case "RUMBLE ON NEW NOTE": {
+                final Panel.Row rum = p.add(new Panel.Row("RUMBLE ON NEW NOTE").values(prefs.getBoolean(NoteHub.P_RUMBLE, false) ? 1 : 0, "OFF", "ON"));
+                rum.change(() -> prefs.edit().putBoolean(NoteHub.P_RUMBLE, rum.sel == 1).apply());
+                break;
+            }
+            case "LIGHT BAR": {
+                final Panel.Row lb = p.add(new Panel.Row("LIGHT BAR").values(lightMode, "OFF", "MATCH THEME", "CUSTOM").disabled(!lightExposed()));
+                lb.change(() -> { lightMode = lb.sel; prefs.edit().putInt("lightMode", lightMode).apply(); applyLight(); });
+                break;
+            }
+            case "LIGHT COLOR":
+                p.add(new Panel.Row("LIGHT COLOR").sub().ok(this::openLightColor).disabled(!lightExposed()));
+                break;
+            case "PLAYER LEDS": {
+                boolean leds = pad != null && pad.deviceId >= 0 && pad.hasPlayerLeds();
+                final Panel.Row plr = p.add(new Panel.Row("PLAYER LEDS").values(playerLedMode, PlayerLeds.NAMES).disabled(pad != null && pad.deviceId >= 0 && !leds));
+                plr.change(() -> {
+                    playerLedMode = plr.sel;
+                    prefs.edit().putInt("playerLeds", playerLedMode).apply();
+                    flashOn = false;
+                    if (pad != null) pad.restorePlayers();
+                    updatePlayerLeds();
+                    if (playerLedMode == PlayerLeds.LOCK_FLASH) flashPlayers();
+                    p.invalidate();
+                });
+                break;
+            }
+            case "LOW BATTERY NOTE": {
+                final Panel.Row lbn = p.add(new Panel.Row("LOW BATTERY NOTE").values(prefs.getBoolean(PadBattery.PREF_ON, true) ? 1 : 0, "OFF", "ON"));
+                lbn.change(() -> prefs.edit().putBoolean(PadBattery.PREF_ON, lbn.sel == 1).apply());
+                break;
+            }
+
+            // ---------------------------------------------------------- SYSTEM, SOUND AND FEEL, ADVANCED
+            case "FEEL": {
+                final Panel.Row fl = p.add(new Panel.Row("FEEL").values(feel, HapticPatterns.PRESET_NAMES));
+                fl.change(() -> { feel = fl.sel; prefs.edit().putInt("feel", feel).apply(); haptic(HapticPatterns.SELECT); });
+                break;
+            }
+            case "WHEEL HUM": {
+                final Panel.Row hm = p.add(new Panel.Row("WHEEL HUM").values(humOn ? 1 : 0, "OFF", "ON"));
+                hm.change(() -> { humOn = hm.sel == 1; prefs.edit().putBoolean("hum", humOn).apply(); });
+                break;
+            }
+            case "LIGHT BRIGHTNESS": {
+                final Panel.Row lbr = p.add(new Panel.Row("LIGHT BRIGHTNESS").slider(0, 100, 10, lightBright).disabled(!lightExposed()));
+                lbr.change(() -> { lightBright = lbr.val; prefs.edit().putInt("lightBright", lightBright).apply(); applyLight(); });
+                break;
+            }
+            case "PULSE ON LOCK-ON": {
+                final Panel.Row lp = p.add(new Panel.Row("PULSE ON LOCK-ON").values(lightPulse ? 1 : 0, "OFF", "ON").disabled(!lightExposed()));
+                lp.change(() -> { lightPulse = lp.sel == 1; prefs.edit().putBoolean("lightPulse", lightPulse).apply(); pulseLight(); });
+                break;
+            }
+            case "NOTE SOUND FILE": {
+                final String[] noteFiles = NoteSoundFile.scan(sounds == null ? null : sounds.packsDir());
+                final Panel.Row sndFile = p.add(new Panel.Row("NOTE SOUND FILE").values(NoteSoundFile.indexOf(noteFiles, prefs.getString(NoteSoundFile.PREF, "")), NoteSoundFile.choices(noteFiles)));
+                sndFile.change(() -> { prefs.edit().putString(NoteSoundFile.PREF, NoteSoundFile.specAt(noteFiles, sndFile.sel)).apply(); hub.previewNoteSound(); });
+                break;
+            }
+            case "INSTALL PACK":
+                p.add(new Panel.Row("INSTALL PACK").sub().ok(this::openInstallPack));
+                break;
+            case "RELOAD PACKS":
+                p.add(new Panel.Row("RELOAD PACKS").ok(() -> installZips(false, true, () -> {
+                    sounds.loadPack(packName, true);
+                    if (panel == p && !p.closing) openSetup(SetupMap.SOUND_ADV, "RELOAD PACKS");
+                })));
+                break;
+            case "PACK STATUS":
+                p.add(new Panel.Row("PACK STATUS").info(sounds.status));
+                break;
+            case "ZIP STATUS":
+                p.add(new Panel.Row("ZIP STATUS").two(zipStatus));
+                break;
+            case "FOLDER":
+                p.add(new Panel.Row("FOLDER").two("Android/data/" + getPackageName() + "/files/soundpacks  (FOLDERS OR .ZIP FILES)"));
+                break;
+            case "RUMBLE STATUS":
+                p.add(new Panel.Row("RUMBLE STATUS").info(padStatus(false)));
+                break;
+            case "LIGHT STATUS": {
+                String ls = padStatus(true);
+                p.add(new Panel.Row("LIGHT STATUS").two(lightExposed() ? ls : "LIGHT BAR: " + (pad != null && pad.deviceId >= 0 ? Pad.COMING_SOON : ls)));
+                break;
+            }
+            case "PLAYER LEDS STATUS":
+                p.add(new Panel.Row("PLAYER LEDS STATUS").info(pad == null ? "NEEDS ANDROID 12" : (pad.deviceId < 0 ? "PRESS A GAMEPAD BUTTON TO DETECT" : pad.playerStatus)));
+                break;
+
+            // ---------------------------------------------------------- SYSTEM, PHONE LINK
+            case "LINK STATUS":
+                p.add(new Panel.Row("LINK STATUS").info(hub.linkStatus));
+                break;
+            case "PAIRED DEVICES":
+                p.add(new Panel.Row("PAIRED DEVICES").info(hub.devices().size() + " PAIRED").sub().ok(() -> openPairedDevices(null)));
+                break;
+            case "LINK ADDRESS": {
+                String addr = NoteNet.address(this);
+                p.add(new Panel.Row("LINK ADDRESS").info(addr.isEmpty() ? "NO NETWORK ADDRESS" : addr + ":" + hub.port()));
+                break;
+            }
+            case "LINK PORT": {
+                int ps = 0;
+                for (int i = 0; i < LINK_PORTS.length; i++) if (LINK_PORTS[i] == hub.port()) ps = i;
+                String[] pnames = new String[LINK_PORTS.length];
+                for (int i = 0; i < pnames.length; i++) pnames[i] = String.valueOf(LINK_PORTS[i]);
+                final Panel.Row port = p.add(new Panel.Row("LINK PORT").values(ps, pnames));
+                port.change(() -> prefs.edit().putInt(NoteHub.P_PORT, LINK_PORTS[port.sel]).apply());
+                break;
+            }
+            case "LINK KEEP ALIVE": {
+                // 2.29: ON by default. Holds a Wi-Fi lock, a bounded wake lock and a quiet service so the box answers after hours of idle.
+                final Panel.Row keepAlive = p.add(new Panel.Row("LINK KEEP ALIVE").values(LinkKeep.keepOn(prefs) ? 1 : 0, "OFF", "ON"));
+                keepAlive.change(() -> prefs.edit().putBoolean(LinkKeepPlan.P_KEEP, keepAlive.sel == 1).apply());
+                break;
+            }
+            case "SPOTIFY TILE": {
+                // 2.56: ON by default. The public build has no tile and so no row
+                if (PageTile.create(this) == null) break;
+                final Panel.Row tile = p.add(new Panel.Row("SPOTIFY TILE").values(prefs.getBoolean(PageTile.PREF, true) ? 1 : 0, "OFF", "ON"));
+                tile.change(() -> prefs.edit().putBoolean(PageTile.PREF, tile.sel == 1).apply());
+                break;
+            }
+            case "SPOTIFY SIGN OUT": {
+                // 2.55: the public build has no such tile and so no row
+                final PageTile spot = PageTile.create(this);
+                if (spot != null) p.add(new Panel.Row("SPOTIFY SIGN OUT").info(spot.signedIn() ? "SIGNED IN" : "NOT SIGNED IN").ok(() -> {
+                    toast(spot.signedIn() ? "Spotify removed from this TV" : "Not signed in");
+                    spot.signOut();
+                    noteRefresh(p, "SPOTIFY SIGN OUT", 300);
+                }));
+                break;
+            }
+            case "LINK LOG":
+                p.add(new Panel.Row("LINK LOG").info(LinkLog.get(this).store.size() + " LINES").sub().ok(() -> openLinkLog(null)));
+                break;
+            case "MOUSE AND KEYBOARD CHECK": {
+                // 2.62: the public build has no such door and so no row
+                final PointerDoor pointer = PointerDoors.get();
+                if (pointer == null) break;
+                p.add(new Panel.Row("MOUSE AND KEYBOARD CHECK").line(prefs.getString("vmkCheck", "NOT RUN YET. NEEDS ADB LAB CONNECTED.")).ok(() -> {
+                    toast("Checking, this takes a few seconds");
+                    pointer.check(this, line -> {
+                        prefs.edit().putString("vmkCheck", line).apply();
+                        toast(line);
+                        if (panel == p && !p.closing) openSetup(SetupMap.PHONE_TESTS, "MOUSE AND KEYBOARD CHECK");
+                    });
+                }));
+                break;
+            }
+            case "PLAY ON TV PLAYER": {
+                // 2.63: the public build has no such door and so no row
+                final PlayDoor play = PlayDoors.get();
+                if (play == null) break;
+                final java.util.List<String[]> found = play.players(this);
+                final String[] names = new String[found.size() + 2], values = new String[found.size() + 2];
+                names[0] = "NOT PICKED YET";
+                values[0] = "";
+                names[1] = "ASK EVERY TIME";
+                values[1] = "ask";
+                for (int i = 0; i < found.size(); i++) {
+                    values[i + 2] = found.get(i)[0];
+                    names[i + 2] = found.get(i)[1].toUpperCase(Locale.ROOT);
+                }
+                final int was = Math.max(0, java.util.Arrays.asList(values).indexOf(play.chosen(this)));
+                final Panel.Row player = p.add(new Panel.Row("PLAY ON TV PLAYER").values(was, names));
+                player.change(() -> play.choose(this, values[player.sel]));
+                break;
+            }
+            case "YOUTUBE APP":
+                addSiteRow(p, new Panel.Row("YOUTUBE APP"), "YOUTUBE");
+                break;
+            case "TWITCH APP":
+                addSiteRow(p, new Panel.Row("TWITCH APP"), "TWITCH");
+                break;
+            case "PLAY TEST": {
+                final PlayDoor play = PlayDoors.get();
+                if (play == null) break;
+                p.add(new Panel.Row("PLAY TEST").line(prefs.getString("playTest", "NOT RUN YET. PLAYS A SHORT CLIP IN A PLAYER YOU PICK.")).ok(() -> play.test(this, line -> {
+                    toast(line);
+                    if (panel == p && !p.closing) openSetup(SetupMap.PHONE_TESTS, "PLAY TEST");
+                })));
+                break;
+            }
+            case "IPHONE ALERTS TEST": {
+                // 2.61: the public build asks for no Bluetooth permission and has no such screen
+                final IosDoor ios = IosDoors.get();
+                if (ios == null) break;
+                final Panel.Row t = p.add(new Panel.Row("IPHONE ALERTS TEST"));
+                if (Build.VERSION.SDK_INT < 31) t.line("NEEDS ANDROID 12").disabled(true);
+                else t.line(prefs.getString("ancsTest", "NOT RUN YET. NEEDS AN IPHONE OR IPAD NEARBY.")).ok(() -> runAncs(false, SetupMap.PHONE_TESTS, "IPHONE ALERTS TEST"));
+                break;
+            }
+
+            // ---------------------------------------------------------- 2.64 SYSTEM, PHONE LINK, IPHONE AND IPAD ALERTS
+            case "IPHONE AND IPAD ALERTS": {
+                final IosDoor ios = IosDoors.get();
+                if (ios == null) break;
+                p.add(new Panel.Row("IPHONE AND IPAD ALERTS").info(ios.status(this)).sub().ok(() -> openSetup(SetupMap.IOS, null)));
+                break;
+            }
+            case "ALERTS ON THIS TV": {
+                final IosDoor ios = IosDoors.get();
+                if (ios == null) break;
+                final Panel.Row on = p.add(new Panel.Row("ALERTS ON THIS TV").values(prefs.getBoolean(IosDoor.PREF_ON, false) ? 1 : 0, "OFF", "ON"));
+                on.disabled(Build.VERSION.SDK_INT < 31).change(() -> {
+                    prefs.edit().putBoolean(IosDoor.PREF_ON, on.sel == 1).apply();
+                    // nothing paired, or no permission yet: the pairing screen sees to both
+                    if (on.sel == 1 && !ios.ready(this)) runAncs(true, SetupMap.IOS, "ALERTS ON THIS TV");
+                    else noteRefresh(p, "ALERTS ON THIS TV", 600);
+                });
+                break;
+            }
+            case "ALERTS STATUS": {
+                final IosDoor ios = IosDoors.get();
+                if (ios == null) break;
+                p.add(new Panel.Row("ALERTS STATUS").line(ios.status(this)).ok(() -> openSetup(SetupMap.IOS, "ALERTS STATUS")));
+                break;
+            }
+            case "PAIR AN IPHONE OR IPAD": {
+                if (IosDoors.get() == null) break;
+                final Panel.Row pair = p.add(new Panel.Row("PAIR AN IPHONE OR IPAD").sub());
+                if (Build.VERSION.SDK_INT < 31) pair.disabled(true);
+                else pair.ok(() -> runAncs(true, SetupMap.IOS, "PAIR AN IPHONE OR IPAD"));
+                break;
+            }
+
+            // ---------------------------------------------------------- SYSTEM, NOTIFICATIONS
+            case "HOME NOTES BUTTON": {
+                final Panel.Row hn = p.add(new Panel.Row("HOME NOTES BUTTON").values(prefs.getBoolean("homeNotes", true) ? 1 : 0, "OFF", "ON"));
+                hn.change(() -> { prefs.edit().putBoolean("homeNotes", hn.sel == 1).apply(); applyHomeNotes(true); });
+                break;
+            }
+            case "SHOW NOTIFICATIONS": {
+                final Panel.Row on = p.add(new Panel.Row("SHOW NOTIFICATIONS").values(hub.enabled() ? 1 : 0, "OFF", "ON"));
+                on.change(() -> {
+                    prefs.edit().putBoolean(NoteHub.P_ON, on.sel == 1).apply();
+                    if (on.sel == 0) { hub.store.clearToasts(); }
+                    hub.changed();
+                });
+                break;
+            }
+            case "NOTIFICATION ACCESS": {
+                final Panel.Row acc = p.add(new Panel.Row("NOTIFICATION ACCESS").info(hub.listenerUp ? "ON" : "OFF").sub());
+                acc.ok(() -> {
+                    if (!startFirst(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))) toast("Use the adb line under ADVANCED");
+                });
+                break;
+            }
+            case "PER-APP RULES":
+                p.add(new Panel.Row("PER-APP RULES").info(noteRuleCount(hub) + " APPS").sub().ok(() -> openNoteRules(null)));
+                break;
+            case "TOAST TIME": {
+                int ts = 1;
+                for (int i = 0; i < NoteModel.TOAST_SECONDS.length; i++) if (NoteModel.TOAST_SECONDS[i] == hub.toastSeconds()) ts = i;
+                String[] tn = new String[NoteModel.TOAST_SECONDS.length];
+                for (int i = 0; i < tn.length; i++) tn[i] = NoteModel.TOAST_SECONDS[i] + " SECONDS";
+                final Panel.Row toastT = p.add(new Panel.Row("TOAST TIME").values(ts, tn));
+                toastT.change(() -> prefs.edit().putInt(NoteHub.P_TOAST, NoteModel.TOAST_SECONDS[toastT.sel]).apply());
+                break;
+            }
+            case "SCENE TIME": {
+                int ss = 1;
+                for (int i = 0; i < NoteModel.SCENE_SECONDS.length; i++) if (NoteModel.SCENE_SECONDS[i] == hub.sceneSeconds()) ss = i;
+                String[] sn = new String[NoteModel.SCENE_SECONDS.length];
+                for (int i = 0; i < sn.length; i++) sn[i] = NoteModel.SCENE_SECONDS[i] + " SECONDS";
+                final Panel.Row sceneT = p.add(new Panel.Row("SCENE TIME").values(ss, sn));
+                sceneT.change(() -> prefs.edit().putInt(NoteHub.P_SCENE, NoteModel.SCENE_SECONDS[sceneT.sel]).apply());
+                break;
+            }
+            case "NOTE STYLE": {
+                final Panel.Row look = p.add(new Panel.Row("NOTE STYLE").values(hub.discordStyle() ? 1 : 0, "VISOR", "DISCORD"));
+                look.change(() -> {
+                    prefs.edit().putInt(NoteHub.P_STYLE, look.sel).apply();
+                    hub.changed();
+                    h.post(() -> openSetup(SetupMap.NOTES, "NOTE STYLE"));   // TOAST POSITION names the other side
+                });
+                break;
+            }
+            case "VOICE REPLY": {
+                if (!hub.micBuild()) { p.add(new Panel.Row("VOICE REPLY").info("NOT IN THIS BUILD")); break; }
+                final Panel.Row vr = p.add(new Panel.Row("VOICE REPLY").values(prefs.getBoolean(NoteHub.P_REPLY, true) ? 1 : 0, "OFF", "ON"));
+                vr.change(() -> {
+                    prefs.edit().putBoolean(NoteHub.P_REPLY, vr.sel == 1).apply();
+                    if (vr.sel == 1) askMicrophone();
+                    hub.changed();
+                });
+                break;
+            }
+            case "REPLY KEY":
+                p.add(new Panel.Row("REPLY KEY").info(hub.replyKey() > 0 ? ExpandKey.keyName(hub.replyKey()) : "HOLD OK").sub().ok(this::openReplyKey));
+                break;
+            case "MUTE GOOGLE BEEP": {
+                final Panel.Row beep = p.add(new Panel.Row("MUTE GOOGLE BEEP").values(prefs.getBoolean(NoteHub.P_BEEP, true) ? 1 : 0, "OFF", "ON"));
+                beep.change(() -> prefs.edit().putBoolean(NoteHub.P_BEEP, beep.sel == 1).apply());
+                break;
+            }
+            case "REPLY LANGUAGE": {
+                final Panel.Row lang = p.add(new Panel.Row("REPLY LANGUAGE").values(VoiceReply.clampLang(prefs.getInt(NoteHub.P_LANG, 0)), VoiceReply.LANG_NAMES));
+                lang.change(() -> prefs.edit().putInt(NoteHub.P_LANG, lang.sel).apply());
+                break;
+            }
+            case "SEND WITHOUT REVIEW": {
+                final Panel.Row raw = p.add(new Panel.Row("SEND WITHOUT REVIEW").values(prefs.getBoolean(NoteHub.P_NOREVIEW, false) ? 1 : 0, "OFF", "ON"));
+                raw.change(() -> prefs.edit().putBoolean(NoteHub.P_NOREVIEW, raw.sel == 1).apply());
+                break;
+            }
+            case "MICROPHONE ACCESS":
+                p.add(new Panel.Row("MICROPHONE ACCESS").info(!hub.micBuild() ? "NOT IN THIS BUILD" : (VoiceRunner.granted(this) ? "ON" : "OFF")).sub().ok(() -> {
+                    if (!hub.micBuild()) return;
+                    if (VoiceRunner.granted(this)) toast("Visor already has the microphone");
+                    else askMicrophone();
+                }));
+                break;
+            case "TOAST POSITION": {
+                final String side = hub.discordStyle() ? " LEFT" : " RIGHT";
+                final Panel.Row pos = p.add(new Panel.Row("TOAST POSITION").values(hub.bottom() ? 1 : 0, "TOP" + side, "BOTTOM" + side));
+                pos.change(() -> { prefs.edit().putInt(NoteHub.P_POS, pos.sel).apply(); hub.changed(); });
+                break;
+            }
+            case "DO NOT DISTURB": {
+                final Panel.Row dnd = p.add(new Panel.Row("DO NOT DISTURB").values(hub.dndMode(), "OFF", "1 HOUR", "UNTIL I TURN IT OFF"));
+                dnd.change(() -> hub.setDnd(dnd.sel));
+                break;
+            }
+            case "WAKE PANEL DELAY": {
+                // 2.31: the wake waits for the TV panel (HDMI CEC), the sleep waits a moment after the transition before the lock
+                final Panel.Row wakeDelay = p.add(new Panel.Row("WAKE PANEL DELAY").values(TransitionTiming.clampWake(prefs.getInt(TransitionTiming.PREF_WAKE, TransitionTiming.WAKE_DEFAULT)), TransitionTiming.WAKE_NAMES));
+                wakeDelay.change(() -> prefs.edit().putInt(TransitionTiming.PREF_WAKE, wakeDelay.sel).apply());
+                break;
+            }
+            case "SLEEP SETTLE": {
+                final Panel.Row sleepSettle = p.add(new Panel.Row("SLEEP SETTLE").values(TransitionTiming.clampSettle(prefs.getInt(TransitionTiming.PREF_SETTLE, TransitionTiming.SETTLE_DEFAULT)), TransitionTiming.SETTLE_NAMES));
+                sleepSettle.change(() -> prefs.edit().putInt(TransitionTiming.PREF_SETTLE, sleepSettle.sel).apply());
+                break;
+            }
+            case "NOTE CLOCK FONT":
+                p.add(new Panel.Row("NOTE CLOCK FONT").info(ClockFont.NAMES[ClockFont.clamp(prefs.getInt(ClockFont.PREF, ClockFont.DEFAULT))]).sub().ok(this::openClockFont));
+                break;
+            case "GRANT WITH ADB":
+                p.add(new Panel.Row("GRANT WITH ADB").two(ADB_ALLOW));
+                break;
+            case "OVERLAY SERVICE":
+                p.add(new Panel.Row("OVERLAY SERVICE").info(PsService.live != null ? "ON" : "OFF"));
+                break;
+
+            // ---------------------------------------------------------- SYSTEM, UPDATES
+            case "UPDATE STATUS":
+                p.add(new Panel.Row("UPDATE STATUS").two(UpdateService.get(this).statusText()));
+                break;
+            case "CHECK NOW": {
+                final UpdateService u = UpdateService.get(this);
+                if (!u.available()) break;
+                p.add(new Panel.Row("CHECK NOW").ok(() -> {
+                    u.checkNow();
+                    Panel.Row st = rowNamed(p, "UPDATE STATUS");
+                    st.info = u.statusText();
+                    p.invalidate();
+                    updateWatch(p, u, u.phase(), st);
+                }));
+                break;
+            }
+            case "INSTALL NOW": {
+                final UpdateService u = UpdateService.get(this);
+                if (!u.available() || u.phase() != UpdateText.READY) break;
+                p.add(new Panel.Row("INSTALL NOW").confirm("PRESS OK AGAIN TO INSTALL. VISOR RESTARTS WHEN ANDROID IS DONE").ok(() -> {
+                    u.installNow();
+                    toast("Installing the update");
+                    Panel.Row st = rowNamed(p, "UPDATE STATUS");
+                    st.info = u.statusText();
+                    p.invalidate();
+                    updateWatch(p, u, u.phase(), st);
+                }));
+                break;
+            }
+            case "PREVIOUS VERSION":
+                p.add(new Panel.Row("PREVIOUS VERSION").info(UpdateService.get(this).previousText()).ok(() -> toast("Visor keeps the one version from before the last update")));
+                break;
+            case "ROLL BACK":
+                p.add(new Panel.Row("ROLL BACK").sub().ok(() -> openSafeMenu(true)));
+                break;
+            case "AUTO CHECK": {
+                final UpdateService u = UpdateService.get(this);
+                if (!u.available()) break;
+                final Panel.Row ac = p.add(new Panel.Row("AUTO CHECK").values(UpdateModel.checkIndex(u.checkMode()), UpdateModel.CHECK_NAMES));
+                ac.change(() -> u.setCheckMode(UpdateModel.checkMode(ac.sel)));
+                break;
+            }
+            case "BETAS": {
+                final UpdateService u = UpdateService.get(this);
+                final Panel.Row bt = p.add(new Panel.Row("BETAS").values(u.betas() ? 1 : 0, "OFF", "ON"));
+                bt.change(() -> u.setBetas(bt.sel == 1));
+                break;
+            }
+            case "AUTO INSTALL": {
+                final UpdateService u = UpdateService.get(this);
+                final Panel.Row ai = p.add(new Panel.Row("AUTO INSTALL").values(u.autoInstall() ? 1 : 0, "OFF", "ON"));
+                ai.change(() -> u.setAutoInstall(ai.sel == 1));
+                break;
+            }
+            case "INSTALL PERMISSION":
+                p.add(new Panel.Row("INSTALL PERMISSION").info(UpdateService.get(this).mayInstall() ? "ALLOWED" : "NOT ALLOWED YET"));
+                break;
+            case "ALLOW INSTALLS WITH ADB":
+                p.add(new Panel.Row("ALLOW INSTALLS WITH ADB").two(UpdateText.ADB_INSTALL_ALLOW));
+                break;
+            case "ABOUT UPDATES":
+                p.add(new Panel.Row("ABOUT UPDATES").two("VISOR ASKS GITHUB FOR THE NEWEST RELEASE, DOWNLOADS THE APK, CHECKS ITS SHA-256 AGAINST THE RELEASE NOTES, AND ONLY THEN ASKS ANDROID TO INSTALL IT. ANDROID INSTALLS IT ONLY IF IT IS SIGNED WITH THE SAME KEY. NOTHING INSTALLS OVER A GAME OR VIDEO. SEE docs/updates.md."));
+                break;
+
+            // ---------------------------------------------------------- SYSTEM, TESTS
+            case "GAMEPAD TEST":
+                p.add(new Panel.Row("GAMEPAD TEST").sub().ok(this::openPadTestChooser));
+                break;
+            case "GYRO TEST":
+                p.add(new Panel.Row("GYRO TEST").sub().ok(this::openGyroTest));
+                break;
+            case "3D MODEL DETAIL": {
+                final Panel.Row md = p.add(new Panel.Row("3D MODEL DETAIL").values(ModelObj.lightDetail ? 1 : 0, "FULL (EVERY TRIANGLE)", "LIGHT (12,000 TRIANGLES)"));
+                md.change(() -> {
+                    ModelObj.lightDetail = md.sel == 1;
+                    prefs.edit().putBoolean("modelLight", ModelObj.lightDetail).apply();
+                });
+                break;
+            }
+            case "GYRO CALIBRATION":
+                p.add(new Panel.Row("GYRO CALIBRATION").sub().ok(() -> openGyroCal(false)));
+                break;
+            case "CALIBRATION":
+                p.add(new Panel.Row("CALIBRATION").two(calStore.status(padId)));
+                break;
+            case "RESET CALIBRATION":
+                p.add(new Panel.Row("RESET CALIBRATION").danger().confirm("PRESS OK AGAIN TO CLEAR IT").ok(() -> {
+                    InputDevice d = GyroCalStore.pad(padId);
+                    if (d == null) { fx(SoundMap.ERROR); toast("No controller connected"); return; }
+                    calStore.clear(d);
+                    if (gyro != null) gyro.cal = new GyroCal();
+                    Panel.Row cal = rowNamed(p, "CALIBRATION");
+                    if (cal != null) cal.info = calStore.status(padId);
+                    p.invalidate();
+                    toast("Gyro calibration cleared");
+                }));
+                break;
+            case "CONTROLLER REPORT":
+                p.add(new Panel.Row("CONTROLLER REPORT").sub().ok(this::openControllerReport));
+                break;
+            case "TEST HAPTICS":
+                p.add(new Panel.Row("TEST HAPTICS").sub().ok(() -> openTests(1)));
+                break;
+            case "TEST SOUNDS":
+                p.add(new Panel.Row("TEST SOUNDS").sub().ok(() -> openTests(0)));
+                break;
+            case "TEST NOTE":
+                p.add(new Panel.Row("TEST NOTE").ok(() -> { hub.testNote("THIS IS A TEST NOTE FROM VISOR."); toast("Test note sent"); }));
+                break;
+            case "REPLY TEST NOTE":
+                p.add(new Panel.Row("REPLY TEST NOTE").ok(() -> {
+                    if (hub.micBuild() && !VoiceRunner.granted(this)) askMicrophone();
+                    hub.replyTestNote();
+                    toast("Reply test note sent");
+                }));
+                break;
+            case "PREVIEW TRANSITION":
+                p.add(new Panel.Row("PREVIEW TRANSITION").sub().ok(this::openTransitionPreview));
+                break;
+            case "PREVIEW CLEAR":
+                p.add(new Panel.Row("PREVIEW CLEAR").ok(() -> { hub.previewClear(); toast("Three test notes, then they clear"); }));
+                break;
+            case "DREAM NOTE TEST":
+                p.add(new Panel.Row("DREAM NOTE TEST").ok(() -> {   // 2.32
+                    startPreview();
+                    if (preview != null) { previewFromTests = true; hub.dreamNoteTest(); }
+                }));
+                break;
+            case "WAKE TEST":
+                p.add(new Panel.Row("WAKE TEST").ok(() -> {
+                    hub.wakeTest();
+                    toast("Turn the TV off now. Visor tries to wake it in 10 seconds.");
+                    noteRefresh(p, "WAKE RESULT", 14000);
+                }));
+                break;
+            case "WAKE RESULT":
+                p.add(new Panel.Row("WAKE RESULT").two(hub.wakeResult));
+                break;
+            case "SLEEP TEST":
+                p.add(new Panel.Row("SLEEP TEST").ok(() -> {
+                    hub.sleepTest();
+                    toast("Visor plays the sleep transition in 5 seconds, then locks the screen.");
+                    noteRefresh(p, "SLEEP RESULT", 10000);
+                }));
+                break;
+            case "SLEEP RESULT":
+                p.add(new Panel.Row("SLEEP RESULT").two(hub.sleepResult));
+                break;
+            case "NOTIFICATION LAB":
+                p.add(new Panel.Row("NOTIFICATION LAB").info(hub.labCopy().size() + " NOTES, " + hub.keyLogCopy().size() + " KEYS").sub().ok(() -> openNoteLab()));
+                break;
+            case "DIM TEST":
+                p.add(new Panel.Row("DIM TEST").ok(() -> toast(dim.test())));
+                break;
+
+            // ---------------------------------------------------------- SYSTEM, ADVANCED
+            case "DEFAULT HOME":
+                p.add(new Panel.Row("DEFAULT HOME").info(homeStatus()));
+                break;
+            case "PACK PRESET": {
+                final PackHost ph = PackHost.get(this);
+                final java.util.List<PackStore.Preset> presets = ph.store.list();
+                String act = ph.active();
+                String[] names = new String[presets.size() + 1];
+                names[0] = "BUILT-IN (NONE)";
+                int sel = 0;
+                for (int i = 0; i < presets.size(); i++) {
+                    PackStore.Preset pr = presets.get(i);
+                    names[i + 1] = (pr.favorite ? "FAVORITE  " : "") + pr.name.toUpperCase(Locale.ROOT);
+                    if (pr.id.equals(act)) sel = i + 1;
+                }
+                final Panel.Row pre = p.add(new Panel.Row("PACK PRESET").values(sel, names));
+                pre.change(() -> ph.activate(pre.sel == 0 ? "" : presets.get(Math.min(pre.sel, presets.size()) - 1).id));
+                break;
+            }
+            case "PACKS ON TV": {
+                PackHost ph = PackHost.get(this);
+                p.add(new Panel.Row("PACKS ON TV").info(ph.store.list().size() + " OF " + PackStore.MAX_PRESETS + " PRESETS, " + PackStore.mb(ph.store.used()) + " OF " + ph.budgetMb() + " MB"));
+                break;
+            }
+            case "PACK BUDGET": {
+                final PackHost ph = PackHost.get(this);
+                int bs = 2;
+                String[] bn = new String[PackApply.BUDGET_MB.length];
+                for (int i = 0; i < bn.length; i++) { bn[i] = PackApply.BUDGET_MB[i] + " MB"; if (PackApply.BUDGET_MB[i] == ph.budgetMb()) bs = i; }
+                final Panel.Row bud = p.add(new Panel.Row("PACK BUDGET").values(bs, bn));
+                bud.change(() -> { ph.setBudgetMb(PackApply.BUDGET_MB[bud.sel]); openSetup(SetupMap.SYSTEM_ADV, "PACK BUDGET"); });
+                break;
+            }
+            case "MANAGE PRESETS":
+                p.add(new Panel.Row("MANAGE PRESETS").info(PackHost.get(this).store.list().size() + " ON THIS TV").sub().ok(() -> openPackList(null)));
+                break;
+            case "PACK LINK":
+                p.add(new Panel.Row("PACK LINK").info(prefs.getBoolean(NoteHub.P_LINK, false) ? "PHONE LINK IS ON" : "TURN PHONE LINK ON IN SYSTEM, PHONE LINK"));
+                break;
+            case "ABOUT PACKS":
+                p.add(new Panel.Row("ABOUT PACKS").two("OPEN PACKS IN THE VISOR LINK APP ON YOUR PHONE, BUILD A PRESET AND SEND IT. THE TV KEEPS A FEW, FAVORITES FIRST. SOUNDS, ICONS, A THEME, A WALLPAPER AND 3D MODELS CAN BE IN ONE. THE ADB SCRIPTS STILL WORK."));
+                break;
+            case "RESTORE DISPLAY":
+                p.add(new Panel.Row("RESTORE DISPLAY").ok(() -> toast(ProfileRunner.get(this).restoreNow())));
+                break;
+            case "ANDROID SETTINGS":
+                p.add(new Panel.Row("ANDROID SETTINGS").ok(() -> startFirst(new Intent(Settings.ACTION_SETTINGS))));
+                break;
+            case "INPUT":
+                p.add(new Panel.Row("INPUT").info(mode == InputMode.GAMEPAD ? "GAMEPAD" : (mode == InputMode.POINTER ? "POINTER" : "REMOTE")));
+                break;
+            case "FONTS":
+                p.add(new Panel.Row("FONTS").info(Ui.fontStatus));
+                break;
+
+            // ---------------------------------------------------------- BRIGHTNESS AND NIGHT LIGHT
+            case "BRIGHTNESS": {
+                final Panel.Row br = p.add(new Panel.Row("BRIGHTNESS").slider(dc.floor, 100, 5, dc.level));
+                br.change(() -> dim.setLevel(br.val, DimFade.STEP));
+                break;
+            }
+            case "NIGHT LIGHT": {
+                final Panel.Row nl = p.add(new Panel.Row("NIGHT LIGHT").values(dc.night ? 1 : 0, "OFF", "ON"));
+                nl.change(() -> dim.setNight(nl.sel == 1, false));
+                break;
+            }
+            case "WARMTH": {
+                final Panel.Row wm = p.add(new Panel.Row("WARMTH").slider(0, NightColor.WARM_STEPS, 1, NightColor.stepOfKelvin(dc.warmK)));
+                wm.valueText = warmthText(dim, dc.warmK);
+                wm.change(() -> {
+                    int k = NightColor.kelvinOfStep(wm.val);
+                    prefs.edit().putInt(DimConfig.K_WARMTH, k).apply();
+                    dim.warmthChanged();
+                    wm.valueText = warmthText(dim, k);
+                });
+                break;
+            }
+            case "BEDTIME WARMTH": {
+                final Panel.Row bw = p.add(new Panel.Row("BEDTIME WARMTH").slider(0, NightColor.WARM_STEPS, 1, NightColor.stepOfKelvin(dc.bedK)));
+                bw.valueText = warmthText(dim, dc.bedK);
+                bw.change(() -> {
+                    int k = NightColor.kelvinOfStep(bw.val);
+                    prefs.edit().putInt(DimConfig.K_BED_K, k).apply();
+                    dim.warmthChanged();
+                    bw.valueText = warmthText(dim, k);
+                });
+                break;
+            }
+            case "BEDTIME": {
+                String[] bt = new String[NightPlan.BED_TIMES.length];
+                for (int i = 0; i < bt.length; i++) bt[i] = i == 0 ? "OFF" : DimSchedule.clock(NightPlan.BED_TIMES[i]);
+                final Panel.Row bd = p.add(new Panel.Row("BEDTIME").values(NightPlan.bedIndex(dc.bed), bt));
+                bd.change(() -> { prefs.edit().putInt(DimConfig.K_BED, NightPlan.BED_TIMES[bd.sel]).apply(); dim.warmthChanged(); });
+                break;
+            }
+            case "NIGHT LIGHT TEST":
+                p.add(new Panel.Row("NIGHT LIGHT TEST").ok(() -> openNightTest(false)));
+                break;
+            case "NIGHT LIGHT SCHEDULE": {
+                final Panel.Row sc = p.add(new Panel.Row("NIGHT LIGHT SCHEDULE").values(dc.schedule ? 1 : 0, "OFF", "ON"));
+                sc.change(() -> { prefs.edit().putBoolean(DimConfig.K_SCHED, sc.sel == 1).putBoolean(DimConfig.K_SCHED_LAST, false).apply(); dim.reload(); });
+                break;
+            }
+            case "NIGHT LIGHT START": {
+                String[] st = new String[DimSchedule.STARTS.length];
+                for (int i = 0; i < st.length; i++) st[i] = DimSchedule.clock(DimSchedule.STARTS[i]);
+                final Panel.Row nst = p.add(new Panel.Row("NIGHT LIGHT START").values(DimSchedule.nearest(DimSchedule.STARTS, dc.startMin), st));
+                nst.change(() -> { prefs.edit().putInt(DimConfig.K_START, DimSchedule.STARTS[nst.sel]).putBoolean(DimConfig.K_SCHED_LAST, false).apply(); dim.reload(); });
+                break;
+            }
+            case "NIGHT LIGHT END": {
+                String[] en = new String[DimSchedule.ENDS.length];
+                for (int i = 0; i < en.length; i++) en[i] = DimSchedule.clock(DimSchedule.ENDS[i]);
+                final Panel.Row nen = p.add(new Panel.Row("NIGHT LIGHT END").values(DimSchedule.nearest(DimSchedule.ENDS, dc.endMin), en));
+                nen.change(() -> { prefs.edit().putInt(DimConfig.K_END, DimSchedule.ENDS[nen.sel]).putBoolean(DimConfig.K_SCHED_LAST, false).apply(); dim.reload(); });
+                break;
+            }
+            case "IDLE DIM TIME": {
+                final Panel.Row idt = p.add(new Panel.Row("IDLE DIM TIME").values(dc.idleTime, DimIdle.TIME_NAMES));
+                idt.change(() -> { prefs.edit().putInt(DimConfig.K_IDLE_TIME, idt.sel).apply(); dim.reload(); AirControl.picture(this, prefs); });
+                break;
+            }
+            case "UNDIM ON MOVEMENT": {
+                if (!AirControl.available(this)) break;   // casting and the screenshot look are in the private build only
+                final Panel.Row um = p.add(new Panel.Row("UNDIM ON MOVEMENT").values(dc.undim, LookPlan.NAMES));
+                um.change(() -> { prefs.edit().putInt(DimConfig.K_UNDIM, um.sel).apply(); dim.reload(); AirControl.picture(this, prefs); });
+                break;
+            }
+            case "IDLE DIM LEVEL": {
+                String[] il = new String[DimMath.IDLE_LEVELS.length];
+                for (int i = 0; i < il.length; i++) il[i] = DimMath.IDLE_LEVELS[i] + " PERCENT";
+                final Panel.Row idl = p.add(new Panel.Row("IDLE DIM LEVEL").values(DimMath.idleLevelIndex(dc.idleLevel), il));
+                idl.change(() -> { prefs.edit().putInt(DimConfig.K_IDLE_LEVEL, DimMath.IDLE_LEVELS[idl.sel]).apply(); dim.reload(); });
+                break;
+            }
+            case "DIM FLOOR": {
+                String[] fl = new String[DimMath.FLOORS.length];
+                for (int i = 0; i < fl.length; i++) fl[i] = DimMath.FLOORS[i] + " PERCENT";
+                final Panel.Row dfl = p.add(new Panel.Row("DIM FLOOR").values(DimMath.floorIndex(dc.floor), fl));
+                dfl.change(() -> { prefs.edit().putInt(DimConfig.K_FLOOR, DimMath.FLOORS[dfl.sel]).apply(); dim.reload(); openSetup(SetupMap.BRIGHT_ADV, "DIM FLOOR"); });
+                break;
+            }
+            case "DIM METHOD": {
+                final Panel.Row dme = p.add(new Panel.Row("DIM METHOD").values(dc.method, DimConfig.METHOD_NAMES));
+                dme.change(() -> {
+                    prefs.edit().putInt(DimConfig.K_METHOD, dme.sel).apply();
+                    dim.reload();
+                    Panel.Row d = rowNamed(p, "DIM STATUS");
+                    if (d != null) d.info = dimStatusText();
+                    p.invalidate();
+                });
+                break;
+            }
+            case "NIGHT LIGHT METHOD": {
+                final Panel.Row nme = p.add(new Panel.Row("NIGHT LIGHT METHOD").values(dc.nightWay, NightLadder.NAMES));
+                nme.change(() -> {
+                    prefs.edit().putInt(DimConfig.K_WAY, nme.sel).apply();
+                    dim.reload();
+                    Panel.Row d = rowNamed(p, "DIM STATUS");
+                    if (d != null) d.info = dimStatusText();
+                    p.invalidate();
+                });
+                break;
+            }
+            case "DIM STATUS":
+                p.add(new Panel.Row("DIM STATUS").two(dimStatusText()));
+                break;
+            case "RESET DIM":
+                p.add(new Panel.Row("RESET DIM").danger().confirm("PRESS OK AGAIN TO RESET IT").ok(() -> {
+                    dim.resetAll();
+                    toast("Brightness and night light back to normal");
+                    openSetup(SetupMap.BRIGHT_ADV, "RESET DIM");
+                }));
+                break;
+            default:
+                break;
+        }
+    }
+
+    // ------------------------------------------------------------------ 2.25 self update from GitHub
+
+    /** Reopens the UPDATES screen, or just refreshes its status row, while the updater works. Docs: docs/updates.md. */
+    private void updateWatch(final Panel p, final UpdateService u, final int shown, final Panel.Row st) {
+        h.postDelayed(() -> {
+            if (panel != p || p.closing) return;
+            if (u.phase() != shown) {
+                Panel.Row c = p.current();
+                openUpdates(c == null ? "UPDATE STATUS" : c.label);
+                return;
+            }
+            st.info = u.statusText();
+            p.invalidate();
+            if (UpdateText.busy(shown)) updateWatch(p, u, shown, st);
+        }, 1000);
+    }
+
+    /** Setup, SYSTEM, UPDATES (2.25): look for a newer Deck on GitHub, download it, check it and install it. */
+    private void openUpdates(String row) {
+        final UpdateService u = UpdateService.get(this);
+        openSetup(SetupMap.UPDATES, row == null ? (u.available() ? "CHECK NOW" : "UPDATE STATUS") : row);
+        final Panel p = panel;
+        if (p != null && UpdateText.busy(u.phase())) updateWatch(p, u, u.phase(), rowNamed(p, "UPDATE STATUS"));
     }
 
     // ------------------------------------------------------------------ 2.8 control center, game profiles, touchpad volume
@@ -3447,6 +5236,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         if (prefs == null) return;
         touchVol.load(prefs);
         stickVol.load(prefs);
+        try { dimIn.load(DimHub.get(this), stickVol.holdKey); } catch (Throwable ignored) {}   // 2.31
     }
 
     private String touchSeenText() {
@@ -3465,18 +5255,17 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         return n == 0 ? "NONE" : String.valueOf(n);
     }
 
-    /** Setup, SYSTEM, PS MENU: which tiles show in the control center, and their order. */
+    /** Setup, APPS AND GAMES, CONTROL CENTER TILES: which tiles show in the control center, and their order. */
     private void openPsMenu(String row) {
-        final Panel p = new Panel(this, "psmenu", "PS menu");
-        p.onBack = () -> openSettings(T_SYSTEM, "PS MENU");
+        final Panel p = new Panel(this, "psmenu", "Control center tiles");
+        p.onBack = () -> openSettings(T_APPS, "CONTROL CENTER TILES");
         final CcPrefs c = ccHost.ccPrefs();
         for (int s = 0; s < CcModel.COUNT; s++) {
             final int sec = s;
             int shown = c.visible(s).size(), total = CcModel.defaults(s).size();
+            if (s == CcModel.QUICK && !AirControl.available(this)) { total--; if (!c.hidden("d.airplay")) shown--; }   // 2.44: not in the public build
             p.add(new Panel.Row(CcModel.SECTION_NAMES[s]).info(shown + " OF " + total + " SHOWN").sub().ok(() -> openPsMenuSection(sec, null)));
         }
-        p.add(new Panel.Row("PROTECTED APPS").info(String.valueOf(ccHost.protectUser().size())));
-        p.add(new Panel.Row("CLEAR PROTECT LIST").ok(() -> { ccHost.saveProtect(new java.util.HashSet<String>()); openPsMenu("PROTECTED APPS"); }));
         p.add(new Panel.Row("RESET PS MENU").ok(() -> {
             CcHost.saveTiles(prefs, CcPrefs.defaults());
             toast("PS menu back to the defaults");
@@ -3491,6 +5280,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         p.onBack = () -> openPsMenu(CcModel.SECTION_NAMES[sec]);
         final CcPrefs c = CcPrefs.parse(ccHost.ccPrefs().save());
         for (final CcModel.Tile t : c.order(sec)) {
+            if ("d.airplay".equals(t.id) && !AirControl.available(this)) continue;
             final boolean hideable = CcPrefs.canHide(t.id);
             final Panel.Row r = hideable
                     ? new Panel.Row(t.label).values(c.hidden(t.id) ? 1 : 0, "SHOWN", "HIDDEN", "MOVE UP", "MOVE DOWN")
@@ -3511,15 +5301,366 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         openPanel(p);
     }
 
+
+    // ------------------------------------------------------------------ 2.23 notifications
+
+    private static final int[] LINK_PORTS = {8765, 8766, 8780, 9000, 9100};
+    private static final String ADB_ALLOW = "adb shell cmd notification allow_listener " + "com.nokoding.deck/com.nokoding.deck.DeckNoteService";
+
+    private String noteSummary() {
+        NoteHub hub = NoteHub.get(this);
+        if (!hub.enabled()) return "OFF";
+        return hub.listenerUp ? "ON" : "NEEDS ACCESS";
+    }
+
+    /** Reopens the screen a while later so a test result shows up, if it is still on screen. */
+    private void noteRefresh(final Panel p, final String row, long ms) {
+        h.postDelayed(() -> { if (panel == p && !p.closing) openSetup(p.kind, row); }, ms);
+    }
+
+    // ------------------------------------------------------------------ 2.26 packs from the phone
+
+    /** A preset changed from the phone: read the saved choices again and reload what they point at. */
+    private void packsChanged() {
+        if (destroyed || prefs == null) return;
+        try {
+            readSettings();
+            if (sounds != null) sounds.loadPack(packName, false);
+            if (icons != null) { icons.iconPack = iconPack; reloadIcons(); }
+            applyWallpaper();
+            applyTheme();
+        } catch (Throwable ignored) {
+            // a half applied preset is better than a crash
+        }
+    }
+
+    /** Setup, SYSTEM, ADVANCED, MANAGE PRESETS: favorite and delete. */
+    private void openPackList(String row) {
+        final PackHost ph = PackHost.get(this);
+        final PackStore st = ph.refresh();
+        final Panel p = new Panel(this, "packlist", "Presets on this TV");
+        p.onBack = () -> openSetup(SetupMap.SYSTEM_ADV, "MANAGE PRESETS");
+        java.util.List<PackStore.Preset> list = st.list();
+        if (list.isEmpty()) p.add(new Panel.Row("NO PRESETS YET").two("SEND ONE FROM VISOR LINK, PACKS, SEND TO TV."));
+        for (final PackStore.Preset pr : list) {
+            final String nm = pr.name.toUpperCase(Locale.ROOT);
+            final Panel.Row f = p.add(new Panel.Row(nm).values(pr.favorite ? 1 : 0, "NORMAL", "FAVORITE"));
+            f.change(() -> st.setFavorite(pr.id, f.sel == 1));
+            p.add(new Panel.Row("DELETE  " + nm).info(PackStore.mb(pr.bytes())).danger().confirm("PRESS OK AGAIN TO DELETE THIS PRESET").ok(() -> {
+                ph.deletePreset(pr.id);
+                openPackList(null);
+            }));
+        }
+        p.selectLabel(0, row == null ? (list.isEmpty() ? "NO PRESETS YET" : list.get(0).name.toUpperCase(Locale.ROOT)) : row);
+        openPanel(p);
+    }
+
+    private int noteRuleCount(NoteHub hub) { return notePackages(hub).size(); }
+
+    /** Apps with a saved rule or a mute, plus the apps that posted a note since Deck started. */
+    private java.util.ArrayList<String> notePackages(NoteHub hub) {
+        java.util.ArrayList<String> out = new java.util.ArrayList<>(hub.rules().packages(System.currentTimeMillis()));
+        for (NoteModel.Note n : hub.store.list) if (n.pkg != null && NoteRules.plainPkg(n.pkg) && !out.contains(n.pkg)) out.add(n.pkg);
+        java.util.Collections.sort(out);
+        return out;
+    }
+
+    /** 2.23.1: Setup, NOTIFICATIONS, NOTE CLOCK FONT: a preview of the filled clock, Left and Right change the font. */
+    private void openClockFont() {
+        showTest(new ClockFontView(this, this, reduce), "NOTE CLOCK FONT");
+        testBack = () -> openSetup(SetupMap.NOTES_ADV, "NOTE CLOCK FONT");
+    }
+
+    /** 2.28: Setup, NOTIFICATIONS, PREVIEW TRANSITION: plays the wake, sleep and Back transitions on a mock scene. */
+    private void openTransitionPreview() {
+        showTest(new TransitionPreviewView(this, this, reduce, prefs), "PREVIEW TRANSITION");
+        testBack = () -> openSetup(SetupMap.TESTS, "PREVIEW TRANSITION");
+    }
+
+    /** 2.28: Setup, CONTROLS, REMOTE MENU KEY, PRESS A KEY: press the remote key to use. */
+    private void openMenuKeyLearn() {
+        showTest(new MenuKeyLearnView(this, this, reduce, RemoteUi.learned, (key, dev) -> {
+            prefs.edit().putString(RemoteBar.PREF_LEARN, RemapKey.valid(key) ? RemapKey.id(key) : "")
+                    .putString(RemoteBar.PREF_LEARN_DEV, dev == null ? "" : dev)
+                    .putInt(RemoteBar.PREF_KEY, RemoteCcKey.LEARNED).apply();
+            RemoteBar.load(prefs);
+        }), "REMOTE MENU KEY");
+        testBack = () -> openSettings(T_CONTROLS, "REMOTE MENU KEY");
+    }
+
+    private void openExpandKey() {
+        final NoteHub hub = NoteHub.get(this);
+        showTest(new KeyPickView(this, this, reduce, hub.expandPref(), code -> prefs.edit().putInt(NoteHub.P_EXPAND, code).apply()), "EXPAND KEY");
+        testBack = () -> openSetup(SetupMap.CONTROLS_ADV, "EXPAND KEY");
+    }
+
+    private static final int ASK_MIC = 238;
+    private static final String MIC_ADB = "adb shell pm grant com.nokoding.deck android.permission.RECORD_AUDIO";
+
+    /** 2.38: asks Android for the microphone. A box that shows no dialog can be granted with MIC_ADB. */
+    private void askMicrophone() {
+        NoteHub hub = NoteHub.get(this);
+        if (!hub.micBuild() || VoiceRunner.granted(this)) return;
+        try { requestPermissions(new String[]{VoiceRunner.PERMISSION}, ASK_MIC); } catch (Throwable t) { toast("Use: " + MIC_ADB); }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        // 2.52: back from CAST CHECK, finished or stopped
+        final String row = resultCode == RESULT_OK ? null : "RUN THE CHECK";
+        if (requestCode == ASK_ANCS && !safeMode) h.post(() -> { if (!destroyed) openSetup(ancsScreen, ancsRow); });
+        if (requestCode == ASK_CAST_CHECK && !safeMode) h.post(() -> { if (!destroyed) openCastCheck(row); });
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == ASK_BARS) {
+            if (!MusicBars.permitted(this)) toast("No microphone. From a computer or phone: " + MIC_ADB);
+            else MusicBars.say(this, MusicBars.NOT_TRIED);
+            final Panel m = panel;
+            if (m != null && !m.closing && "Music screen".equalsIgnoreCase(m.title)) openMusic("MUSIC BARS");
+            return;
+        }
+        if (requestCode != ASK_MIC) return;
+        if (!VoiceRunner.granted(this)) toast("No microphone. From a computer or phone: " + MIC_ADB);
+        final Panel p = panel;
+        if (p != null && !p.closing && SetupMap.title(SetupMap.NOTES_ADV).equalsIgnoreCase(p.title)) openSetup(SetupMap.NOTES_ADV, "MICROPHONE ACCESS");
+    }
+
+    private void openReplyKey() {
+        final NoteHub hub = NoteHub.get(this);
+        showTest(new KeyPickView(this, this, reduce, hub.replyKey(), true, code -> prefs.edit().putInt(NoteHub.P_REPLY_KEY, code).apply()), "REPLY KEY");
+        testBack = () -> openSetup(SetupMap.NOTES_ADV, "REPLY KEY");
+    }
+
+    /** Setup, SYSTEM, NOTIFICATIONS, PER-APP RULES: when each app may wake the TV, and KEEP. */
+    private void openNoteRules(String row) {
+        final NoteHub hub = NoteHub.get(this);
+        final Panel p = new Panel(this, "noterules", "Per-app rules");
+        p.onBack = () -> openSetup(SetupMap.NOTES, "PER-APP RULES");
+        final NoteRules rules = hub.rules();
+        java.util.ArrayList<String> pk = notePackages(hub);
+        if (pk.isEmpty()) {
+            p.add(new Panel.Row("NO APPS YET").two("AN APP SHOWS UP HERE AFTER IT POSTS A NOTE, OR AFTER YOU PICK A RULE FOR IT ON A CARD."));
+        }
+        for (final String pkg : pk) {
+            String name = pkg;
+            for (NoteModel.Note n : hub.store.list) if (pkg.equals(n.pkg) && n.app != null && !n.app.isEmpty()) { name = n.app; break; }
+            name = name.toUpperCase(Locale.ROOT);
+            final Panel.Row r = p.add(new Panel.Row(name).values(rules.rule(pkg), NoteModel.WAKE_NAMES));
+            r.change(() -> { rules.setRule(pkg, r.sel); hub.saveRules(); });
+            final Panel.Row k = p.add(new Panel.Row("KEEP  " + name).values(rules.keep(pkg) ? 1 : 0, "OFF", "ON"));
+            k.change(() -> { rules.setKeep(pkg, k.sel == 1); hub.saveRules(); });
+        }
+        p.add(new Panel.Row("UNMUTE ALL APPS").ok(() -> {
+            for (String pkg : notePackages(hub)) rules.unmute(pkg);
+            hub.saveRules();
+            toast("Mutes cleared");
+        }));
+        p.add(new Panel.Row("ABOUT APP RULES").two("ALWAYS WAKE: EVERY NOTE FROM THE APP MAY WAKE THE TV. DM AND MENTION ONLY: ONLY A DIRECT MESSAGE OR A MENTION. NEVER WAKE: A POP UP IF THE TV IS ON, NO WAKE. KEEP: THE NOTE STAYS UNTIL YOU CLEAR IT, EVEN IF THE APP POSTS IT AS ONGOING."));
+        p.selectLabel(0, row == null ? (pk.isEmpty() ? "NO APPS YET" : "UNMUTE ALL APPS") : row);
+        openPanel(p);
+    }
+
+    /** Setup, SYSTEM, NOTIFICATIONS, PAIRED DEVICES: the phones that may send notes, and a new pairing. */
+    private void openPairedDevices(String row) {
+        final NoteHub hub = NoteHub.get(this);
+        final Panel p = new Panel(this, "notedevices", "Paired devices");
+        p.onBack = () -> openSetup(SetupMap.PHONE, "PAIRED DEVICES");
+        p.add(new Panel.Row("PAIR NEW DEVICE").sub().ok(() -> {
+            if (!prefs.getBoolean(NoteHub.P_LINK, false)) { toast("Turn PHONE LINK on first"); return; }
+            if (!hub.listenerUp) { toast("Give Visor notification access first"); return; }
+            showTest(new PairView(this, this, reduce, hub, NoteNet.address(this), hub.port()), "PAIR NEW DEVICE");
+            testBack = () -> openPairedDevices("PAIR NEW DEVICE");
+        }));
+        long now = System.currentTimeMillis();
+        final PointerDoor pointer = PointerDoors.get();   // 2.62: who may and who does control the TV
+        final String controlling = pointer == null ? null : pointer.controller();
+        if (controlling != null) p.add(new Panel.Row("IN CONTROL NOW").info(controlling.toUpperCase(Locale.ROOT)));
+        for (final PairBook.Device d : hub.devices()) {
+            p.add(new Panel.Row(d.name.toUpperCase(Locale.ROOT)).info("PAIRED " + PairBook.ago(d.pairedAt, now) + ", SEEN " + PairBook.ago(d.lastSeen, now))
+                    .confirm("PRESS OK AGAIN TO REMOVE THIS DEVICE").ok(() -> { hub.removeDevice(d.id); openPairedDevices("PAIR NEW DEVICE"); }));
+            if (pointer != null && pointer.allowed(this, d.id)) p.add(new Panel.Row("MAY CONTROL THE TV").info(d.name.toUpperCase(Locale.ROOT))
+                    .confirm("PRESS OK AGAIN TO TAKE CONTROL AWAY").ok(() -> { pointer.forget(this, d.id); openPairedDevices("PAIR NEW DEVICE"); }));
+        }
+        p.add(new Panel.Row("REMOVE ALL").danger().confirm("PRESS OK AGAIN TO REMOVE EVERY DEVICE").ok(() -> {
+            hub.removeAllDevices();
+            toast("All devices removed");
+            openPairedDevices("PAIR NEW DEVICE");
+        }));
+        p.add(new Panel.Row("ABOUT PAIRING").two("PAIR OPENS A 2 MINUTE WINDOW WITH A QR CODE AND A 6 DIGIT CODE. THE PHONE GETS A TOKEN AND THE TV KEEPS ONLY ITS HASH. THE LINK IS PLAIN HTTP ON YOUR HOME NETWORK, NOT ENCRYPTED. SEE docs/notifications.md."));
+        p.selectLabel(0, row == null ? "PAIR NEW DEVICE" : row);
+        openPanel(p);
+    }
+
+    /** Setup, SYSTEM, NOTIFICATIONS, NOTIFICATION LAB: the last 20 raw notifications and what Deck decided. Memory only. */
+    private void openNoteLab() {
+        final NoteHub hub = NoteHub.get(this);
+        final Panel p = new Panel(this, "notelab", "Notification lab");
+        p.onBack = () -> openSetup(SetupMap.TESTS, "NOTIFICATION LAB");
+        java.util.ArrayList<String> lab = hub.labCopy();
+        if (lab.isEmpty()) p.add(new Panel.Row("NOTHING YET").two("POST A NOTIFICATION OR PRESS TEST NOTE. EVERY ONE SHOWS UP HERE WITH THE REASON VISOR SHOWED OR SKIPPED IT."));
+        int i = 1;
+        for (String e : lab) { String name = "NOTE " + (i++); p.add(new Panel.Row(name).two(e.replace("\n", "   //   "))); }
+        // 2.23.1: the keys the NOTE SCENE saw, so a Back that does nothing can be read here
+        java.util.ArrayList<String> keys = hub.keyLogCopy();
+        i = 1;
+        for (String e : keys) { String name = "KEY " + (i++); p.add(new Panel.Row(name).two(e)); }
+        p.add(new Panel.Row("ABOUT THE LAB").two("THE LAST 20 NOTES AND THE LAST 30 KEYS SEEN BY THE NOTE SCENE ARE KEPT IN MEMORY ONLY. THEY ARE NEVER SAVED AND ARE GONE WHEN VISOR RESTARTS. A KEY LINE SAYS WHO SAW THE KEY AND WHAT THE CARDS DID WITH IT."));
+        p.selectLabel(0, lab.isEmpty() ? "NOTHING YET" : "NOTE 1");
+        openPanel(p);
+    }
+
+    /**
+     * 2.29: Setup, SYSTEM, NOTIFICATIONS, LINK LOG. The phone receiver's own log: how it is doing now, the LATENCY line of the last 20
+     * notes, the power state, the last wake, and the newest lines of the saved file. It shows on screen and sits in a file on the box.
+     * Nothing is copied or sent anywhere, and no token or note text is ever written to it.
+     */
+    private void openLinkLog(String row) {
+        final NoteHub hub = NoteHub.get(this);
+        final LinkLog log = LinkLog.get(this);
+        final Panel p = new Panel(this, "linklog", "Link log");
+        p.onBack = () -> openSetup(SetupMap.PHONE_ADV, "LINK LOG");
+        p.add(new Panel.Row("LINK HEALTH").two(hub.linkStatus + ".  LAST REQUEST: " + NoteServer.lastRequestText() + ".  " + LinkKeep.stateText(this)));
+        p.add(new Panel.Row("LATENCY").two(log.latency.line() + ". THIS IS THE TV SIDE ONLY, FROM THE REQUEST ARRIVING TO THE CARD BEING DRAWN."));
+        java.util.ArrayList<LinkLatency.Sample> rec = log.latency.recent();
+        for (int i = 0; i < Math.min(5, rec.size()); i++) p.add(new Panel.Row("NOTE " + (i + 1)).two(LinkLatency.sampleLine(rec.get(i))));
+        p.add(new Panel.Row("POWER NOW").two(LinkPower.line(this, -1)));
+        p.add(new Panel.Row("LAST WAKE").two(hub.wakeLine));
+        p.add(new Panel.Row("REFRESH LOG").ok(() -> openLinkLog("REFRESH LOG")));
+        p.add(new Panel.Row("CLEAR LINK LOG").danger().confirm("PRESS OK AGAIN TO CLEAR THE LINK LOG").ok(() -> { log.clear(); openLinkLog("REFRESH LOG"); }));
+        p.add(new Panel.Row("ABOUT THE LINK LOG").two("NOTHING IS COPIED OR SENT OFF THIS BOX. THE LOG SHOWS HERE AND SITS IN A FILE IN VISOR'S OWN FOLDER: " + log.path()
+                + ". NO TOKEN AND NO NOTE TEXT IS EVER WRITTEN. THE NEWEST LINES ARE FIRST. SEE docs/link-keepalive.md."));
+        java.util.ArrayList<String> lines = log.lines(80);
+        if (lines.isEmpty()) p.add(new Panel.Row("NO LOG YET").two("THE LOG FILLS WHEN THE RECEIVER STARTS, WHEN A REQUEST ARRIVES AND WHEN A NOTE WAKES THE TV."));
+        for (String ln : lines) {
+            String stamp = ln.length() > 14 ? ln.substring(0, 14) : ln;
+            String rest = ln.length() > 16 ? ln.substring(16).trim() : "";
+            p.add(new Panel.Row(stamp).two(rest));
+        }
+        p.selectLabel(0, row == null ? "LINK HEALTH" : row);
+        openPanel(p);
+    }
+
+    // ------------------------------------------------------------------ 2.61 IPHONE ALERTS TEST, 2.64 the pairing screen
+
+    private static final int ASK_ANCS = 2610;
+    /** Where Back from that screen returns to. */
+    private String ancsScreen = SetupMap.PHONE, ancsRow = "IPHONE AND IPAD ALERTS";
+
+    /** Named by text: the public build has no such screen. feature: opened to pair for the alerts, not as the test. */
+    private void runAncs(boolean feature, String screen, String row) {
+        ancsScreen = screen;
+        ancsRow = row;
+        try {
+            startActivityForResult(new Intent().setClassName(this, "com.nokoding.deck.AncsTestActivity")
+                    .putExtra("reduce", reduce).putExtra("feature", feature), ASK_ANCS);
+        } catch (Throwable t) {
+            toast("COULD NOT START THE SCREEN");
+        }
+    }
+
+    // ------------------------------------------------------------------ 2.52 CAST CHECK
+
+    private static final String CAST_ASKED = "castCheckAsked";
+    private static final int ASK_CAST_CHECK = 2520;
+    private Runnable castOffer;
+
+    /** The first time a receiver is turned on, once the row has been left alone for a moment. Casting is on already. */
+    private void offerCastCheck(final Panel from, int mode) {
+        if (castOffer != null) h.removeCallbacks(castOffer);
+        castOffer = null;
+        if (mode == AirConfig.OFF || prefs.getBoolean(CAST_ASKED, false)) return;
+        castOffer = () -> {
+            castOffer = null;
+            Panel now = panel;
+            // the row was refreshed meanwhile, so any casting menu counts, and nothing else does
+            if (now == null || now.closing || !now.kind.equals(from.kind)) return;
+            prefs.edit().putBoolean(CAST_ASKED, true).apply();
+            final Panel p = new Panel(this, "castcheck", "Check casting?");
+            p.onBack = () -> openSetup(SetupMap.CASTING, "CAST CHECK");
+            p.add(new Panel.Row("BEFORE YOU CAST").two("CASTING IS ON. A CHECK OF ABOUT 15 SECONDS CAN SHOW WHICH RESOLUTION THIS TV HANDLES. IT STAYS UNDER CASTING IF YOU WANT IT LATER."));
+            p.add(new Panel.Row("RUN IT").ok(this::runCastCheck));
+            p.add(new Panel.Row("NOT NOW").ok(() -> openSetup(SetupMap.CASTING, "CAST CHECK")));
+            p.selectLabel(0, "RUN IT");
+            openPanel(p);
+        };
+        h.postDelayed(castOffer, 1600);
+    }
+
+    /** Named by text: the public build has no such screen. */
+    private void runCastCheck() {
+        if (CastState.NOW.on) {
+            toast("NOT WHILE A CAST RUNS");
+            return;
+        }
+        try {
+            startActivityForResult(new Intent().setClassName(this, "com.nokoding.deck.CastCheckActivity")
+                    .putExtra(AirControl.X_REDUCE, reduce), ASK_CAST_CHECK);
+        } catch (Throwable t) {
+            toast("COULD NOT START THE CHECK");
+        }
+    }
+
+    private void openCastCheck(String row) {
+        final Panel p = new Panel(this, "castcheck", "Cast check");
+        p.onBack = () -> openSetup(SetupMap.CASTING, "CAST CHECK");
+        p.add(new Panel.Row("RUN THE CHECK").info("ABOUT 15 SECONDS").ok(this::runCastCheck));
+        String[] l = prefs.getString("castCheck", "").split("\n");
+        if (l.length >= 7) {
+            final int best = "1".equals(l[0]) ? AirConfig.RES_1080P30 : "2".equals(l[0]) ? AirConfig.RES_1080P60 : AirConfig.RES_720P60;
+            p.add(new Panel.Row("RESULT").two(l[1]));
+            p.add(new Panel.Row("USE IT").info(AirConfig.RES_NAMES[best]).ok(() -> {
+                AirControl.setRes(this, prefs, best);
+                toast("RESOLUTION IS " + AirConfig.RES_NAMES[best]);
+                openCastCheck("USE IT");
+            }));
+            p.add(new Panel.Row("720P 60").two(l[2]));
+            p.add(new Panel.Row("1080P 30").two(l[3]));
+            p.add(new Panel.Row("1080P 60").two(l[4]));
+            p.add(new Panel.Row("THIS TV").two(l[5]));
+            p.add(new Panel.Row("WI-FI").two(l[6]));
+        }
+        String[] last = AirControl.lastCast(this).split("\n");
+        p.add(new Panel.Row("LAST CAST").two(last.length >= 4 ? last[2] + ". " + last[3]
+                : "NO MIRACAST SESSION YET. VISOR CANNOT TEST A COMPUTER BY ITSELF, SO CAST FOR A MINUTE AND LOOK AGAIN."));
+        p.add(new Panel.Row("ABOUT THE CHECK").two("IT DECODES VISOR'S OWN TEST PICTURES. IT DOES NOT TEST THE WI-FI OR THE COMPUTER, AND IT CHANGES NOTHING UNTIL YOU PRESS USE IT."));
+        p.selectLabel(0, row != null ? row : l.length >= 7 ? "USE IT" : "RUN THE CHECK");
+        openPanel(p);
+    }
+
+    /** 2.44: what the casting receivers wrote down. They run in their own process, so this reads their file. */
+    private void openAirLog(String row) {
+        final Panel p = new Panel(this, "airlog", "Casting log");
+        p.onBack = () -> openSetup(SetupMap.CASTING_ADV, "LOG");
+        final Panel.Row detail = p.add(new Panel.Row("DETAILED LOG").values(prefs.getBoolean(AirConfig.P_DEBUG, false) ? 1 : 0, "OFF", "ON"));
+        detail.change(() -> {
+            prefs.edit().putBoolean(AirConfig.P_DEBUG, detail.sel == 1).apply();
+            AirControl.sync(this, prefs);
+        });
+        p.add(new Panel.Row("REFRESH LOG").ok(() -> openAirLog("REFRESH LOG")));
+        p.add(new Panel.Row("CLEAR CASTING LOG").danger().confirm("PRESS OK AGAIN TO CLEAR THE CASTING LOG")
+                .ok(() -> { AirControl.clearLog(this); openAirLog("REFRESH LOG"); }));
+        java.util.ArrayList<String> lines = AirControl.log(this, 80);
+        if (lines.isEmpty()) p.add(new Panel.Row("NO LOG YET").two("THE LOG FILLS WHEN A RECEIVER STARTS AND WHEN A PHONE OR COMPUTER CONNECTS."));
+        int n = 1;
+        for (String ln : lines) p.add(new Panel.Row("LINE " + n++).two(ln.toUpperCase(Locale.ROOT)));
+        p.selectLabel(0, row == null ? "DETAILED LOG" : row);
+        openPanel(p);
+    }
+
     /** Setup, SYSTEM, PERFORMANCE MODE (2.12): close the background apps when a game starts. */
     private void openPerf(String row) {
         final Panel p = new Panel(this, "perf", "Performance mode");
-        p.onBack = () -> openSettings(T_SYSTEM, "PERFORMANCE MODE");
+        p.onBack = () -> openSettings(T_APPS, "PERFORMANCE MODE");
         final Panel.Row mode = p.add(new Panel.Row("MODE").values(PerfRunner.mode(prefs), PerfMode.NAMES));
         mode.change(() -> prefs.edit().putInt(PerfRunner.PREF_MODE, mode.sel).apply());
         p.add(new Panel.Row("CHOSEN APPS").info(PerfRunner.chosen(prefs).size() + " CHOSEN").sub().ok(() -> openPerfApps()));
         p.add(new Panel.Row("CLOSE BACKGROUND NOW").confirm("PRESS OK AGAIN TO CLOSE THE BACKGROUND APPS").ok(() -> {
-            toast(PerfRunner.closeOthers(this, prefs, null));
+            final Panel perf = p;
+            toast(PerfRunner.closeOthers(this, prefs, null, () -> { if (panel == perf && !perf.closing) openPerf("CLOSE BACKGROUND NOW"); }));
             openPerf("CLOSE BACKGROUND NOW");
         }));
         p.add(new Panel.Row("LAST RESULT").two(prefs.getString(PerfRunner.PREF_LAST, "NOTHING CLOSED YET. USE CLOSE BACKGROUND NOW OR LAUNCH A GAME.")));
@@ -3557,7 +5698,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
     /** Setup, SYSTEM, GAME PROFILES: the list. */
     private void openProfiles(String row) {
         final Panel p = new Panel(this, "profiles", "Game profiles");
-        p.onBack = () -> openSettings(T_SYSTEM, "GAME PROFILES");
+        p.onBack = () -> openSettings(T_APPS, "GAME PROFILES");
         final ProfileRunner pr = ProfileRunner.get(this);
         for (final GameProfiles.Profile g : pr.profiles().list()) {
             p.add(new Panel.Row(appLabelFor(g.pkg)).info(g.scalePct + "%  " + GameProfiles.methodName(g.method)).sub().ok(() -> openProfile(g.pkg)));
@@ -3701,9 +5842,63 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         if (root == null) return;
         TutorialProgress tp = TutorialProgress.parse(prefs.getString(TutorialProgress.PREF, ""));
         int start = auto ? 0 : tp.resumeIndex();
-        showTest(new TutorialView(this, this, reduce, tp, start, str -> prefs.edit().putString(TutorialProgress.PREF, str).apply()), "TUTORIAL");
+        TutorialView tutorial = new TutorialView(this, this, reduce, tp, start, str -> prefs.edit().putString(TutorialProgress.PREF, str).apply(), tutorialStore());
+        tutorial.setAir(new TutorialView.AirChoice() {
+            @Override public int mode() { return AirControl.mode(prefs); }
+            @Override public void set(int mode) { AirControl.setMode(HomeActivity.this, prefs, mode); }
+        });
+        showTest(tutorial, "TUTORIAL");
         if (auto) testBack = () -> { };
         else testBack = () -> openSettings(T_SYSTEM, "TUTORIAL");
+    }
+
+    /** 2.41: what the tutorial's button drawing reads and saves: the same remaps and combos as Setup, CONTROLS. */
+    private TutorialMap.Store tutorialStore() {
+        return new TutorialMap.Store() {
+            private boolean scanning;
+            @Override public RemapTable.Rule rule(long key) { return remapRule(key); }
+            @Override public void save(long key, RemapTable.Rule r) { saveRemap(key, r); }
+            @Override public ComboTable combos() { return ComboTable.parse(prefs.getString(ComboTable.PREF, "")); }
+            @Override public void saveCombos(ComboTable t) {
+                prefs.edit().putString(ComboTable.PREF, t.save()).apply();
+                reloadRemap();
+            }
+            @Override public int flags() { return RemapPrefs.flags(prefs); }
+            @Override public boolean remapsOn() { return RemapPrefs.master(prefs); }
+            @Override public boolean inputs() { return hasInputs(); }
+            @Override public boolean service() { return PsService.live != null; }
+            @Override public int menuKey() { return RemoteUi.menuKey; }
+            @Override public long learned() { return RemoteUi.learned; }
+            @Override public String appName(String pkg) { return appLabel(pkg); }
+            @Override public java.util.List<String[]> apps() {
+                if (scanCache == null) { scan(); return null; }
+                ArrayList<String[]> out = new ArrayList<>();
+                HashSet<String> seen = new HashSet<>();
+                for (AppStore.App a : scanCache) {
+                    String pkg = a.cn.getPackageName();
+                    if (seen.add(pkg)) out.add(new String[]{a.label, pkg});
+                }
+                return out;
+            }
+            private void scan() {
+                if (scanning) return;
+                scanning = true;
+                final Context app = getApplicationContext();
+                try {
+                    work.execute(() -> {
+                        ArrayList<AppStore.App> l = null;
+                        try { l = AppStore.scanAll(app); } catch (Throwable ignored) {}
+                        final ArrayList<AppStore.App> res = l;
+                        h.post(() -> {
+                            scanning = false;
+                            if (destroyed || res == null) return;
+                            scanCache = res;
+                            if (test instanceof TutorialView) ((TutorialView) test).appsReady();
+                        });
+                    });
+                } catch (Throwable ignored) {}
+            }
+        };
     }
 
     /** True when the connected controller reports a gyroscope (Android 12 and newer can ask). */
@@ -3723,7 +5918,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
     private void maybeOfferGyroIntro() {
         try {
             if (destroyed || safeMode || root == null || prefs == null) return;
-            boolean showing = resumed && panel == null && test == null && quick == null && preview == null;
+            boolean showing = resumed && panel == null && test == null && !ccUp() && preview == null;
             TutorialProgress tp = TutorialProgress.parse(prefs.getString(TutorialProgress.PREF, ""));
             if (!GyroIntro.shouldOffer(prefs.getBoolean(GyroIntro.PREF, false), tp.shouldOffer(), showing, padHasGyro())) return;
             prefs.edit().putBoolean(GyroIntro.PREF, true).apply();   // asked once, by showing it
@@ -3738,7 +5933,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
     private void maybeOfferTutorial() {
         try {
             if (destroyed || safeMode || root == null || !resumed) return;
-            if (panel != null || test != null || quick != null || preview != null) return;
+            if (panel != null || test != null || ccUp() || preview != null) return;
             TutorialProgress tp = TutorialProgress.parse(prefs.getString(TutorialProgress.PREF, ""));
             if (!tp.shouldOffer()) { maybeOfferGyroIntro(); return; }
             // asked once: leaving it in any way counts, so a crash or a power cut cannot make it come back every start
@@ -3763,7 +5958,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
     /** Setup, REMAP, COMBOS: the list. */
     private void openCombos(String row) {
         final Panel p = new Panel(this, "combos", "Button combos");
-        p.onBack = () -> openSettings(T_REMAP, "COMBOS");
+        p.onBack = () -> openSettings(T_CONTROLS, "COMBOS");
         final ComboTable t = ComboTable.parse(prefs.getString(ComboTable.PREF, ""));
         for (int i = 0; i < t.size(); i++) {
             final ComboTable.Combo c = t.get(i);
@@ -3891,6 +6086,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         if (root == null || wall == null || pano == null) return;
         wallGen++;
         final int my = wallGen;
+        wallPending = false;   // 2.33: set again below when a pack is decoded
         wall.release();
         wall.setVisibility(View.GONE);
         wallSpec = null;
@@ -3911,6 +6107,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         final File dir = wallDir;
         pano.setPlain(true);   // cheap while the pack decodes and while it sits on top
         setWallStatus("LOADING " + name.toUpperCase(Locale.ROOT));
+        wallPending = true;   // 2.33
         if (work == null) { wallFail(name, "NO WORKER", my); return; }
         final boolean rd = reduce;
         final int viewW = Ui.W;
@@ -3942,13 +6139,14 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
                 h.post(() -> {
                     if (destroyed || my != wallGen || wall == null) { if (scene != null) scene.release(); return; }
                     if (scene == null) { wallFail(name, fe, my); return; }
+                    wallSettled();   // 2.33
                     wallSpec = fs;
                     wallOpts = fo;
                     wall.setReduce(reduce);
                     wall.setScene(scene);
                     wall.setLook(fo, Ui.T.a);
                     wall.setVisibility(View.VISIBLE);
-                    if (!reduce) {
+                    if (!reduce && !shotRun.active()) {   // 2.33: under the screensaver's picture the wallpaper is simply there, the picture is the fade
                         wall.setAlpha(0f);
                         wall.animate().alpha(1f).setDuration(300).start();
                     } else {
@@ -3966,6 +6164,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
 
     private void wallFail(String name, String why, int my) {
         if (my != wallGen || pano == null) return;
+        wallSettled();   // 2.33
         pano.setPlain(false);
         wallSpec = null;
         wallOpts = null;
@@ -4008,7 +6207,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
                         o.write(("Wallpaper packs for Visor.\n"
                                 + "A pack is a folder (or a .zip of one) with a wallpaper.json and its images:\n"
                                 + ".png .jpg .jpeg .webp .gif, 8 MB each, 24 MB and 16 files per pack.\n"
-                                + "Then pick Setup > LOOK > RELOAD WALLPAPERS and choose it in WALLPAPER.\n"
+                                + "Then pick Setup > SYSTEM > LOOK > ADVANCED > RELOAD WALLPAPERS and choose it in WALLPAPER.\n"
                                 + "See docs/wallpapers.md in the Visor repository.\n").getBytes(StandardCharsets.UTF_8));
                     }
                 } catch (Throwable ignored) {}
@@ -4085,7 +6284,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
             return;
         }
         final Panel p = new Panel(this, "wpopts", "Wallpaper options");
-        p.onBack = () -> openSettings(T_LOOK, "WALLPAPER OPTIONS");
+        p.onBack = () -> openSetup(SetupMap.LOOK_ADV, "WALLPAPER OPTIONS");
         p.add(new Panel.Row("PACK").two(packInfo()));
         for (AnimOption o : wallOpts.options) p.add(wallRow(o));
         p.add(new Panel.Row("RESET OPTIONS").danger().confirm("PRESS OK AGAIN TO RESET THEM").ok(() -> {
@@ -4145,7 +6344,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
     /** Setup, LOOK, SCREENSAVER. */
     private void openSaver(String row) {
         final Panel p = new Panel(this, "saver", "Screensaver");
-        p.onBack = () -> openSettings(T_LOOK, "SCREENSAVER");
+        p.onBack = () -> openSetup(SetupMap.LOOK, "SCREENSAVER");
         final Panel.Row sty = p.add(new Panel.Row("SCREENSAVER STYLE").values(DreamRules.clampStyle(saverStyle), DreamRules.STYLE_NAMES));
         sty.change(() -> { saverStyle = sty.sel; prefs.edit().putInt("saverStyle", saverStyle).apply(); });
         final Panel.Row sdim = p.add(new Panel.Row("SCREENSAVER DIM").slider(DreamRules.DIM_MIN, DreamRules.DIM_MAX, DreamRules.DIM_STEP, DreamRules.clampDim(saverDim)));
@@ -4154,7 +6353,24 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         smo.change(() -> { saverMotion = smo.sel == 1; prefs.edit().putBoolean("saverMotion", saverMotion).apply(); });
         final Panel.Row sst = p.add(new Panel.Row("SCREENSAVER STATS").values(saverStats ? 1 : 0, "OFF", "ON"));
         sst.change(() -> { saverStats = sst.sel == 1; prefs.edit().putBoolean("saverStats", saverStats).apply(); });
+        final Panel.Row sex = p.add(new Panel.Row("SCREENSAVER EXIT").values(DreamExitMode.clamp(prefs.getInt(DreamExitMode.PREF, DreamExitMode.CROSS)), DreamExitMode.NAMES));
+        sex.change(() -> prefs.edit().putInt(DreamExitMode.PREF, sex.sel).apply());
         p.add(new Panel.Row("PREVIEW SCREENSAVER").ok(this::startPreview));
+        if (MusicHub.available(this)) {   // 2.49: the public build has no listener, so no music screen and no rows for it
+            final Panel.Row mus = p.add(new Panel.Row("MUSIC SCREEN").values(prefs.getBoolean(MusicGate.P_ON, true) ? 1 : 0, "OFF", "ON"));
+            mus.change(() -> {
+                prefs.edit().putBoolean(MusicGate.P_ON, mus.sel == 1).apply();
+                MusicDoor door = MusicDoors.get();
+                if (door != null) door.changed(this);
+            });
+            final Panel.Row phm = p.add(new Panel.Row("PHONE MUSIC").values(prefs.getBoolean("phoneMusic", true) ? 1 : 0, "OFF", "ON"));
+            phm.change(() -> {
+                prefs.edit().putBoolean("phoneMusic", phm.sel == 1).apply();
+                MusicDoor door = MusicDoors.get();
+                if (door != null) door.changed(this);
+            });
+            p.add(new Panel.Row("ADVANCED").sub().ok(() -> openMusic(null)));
+        }
         final Panel.Row stat = p.add(new Panel.Row("SCREENSAVER STATUS").two(saverStatus()));
         stat.ok(() -> { stat.info = saverStatus(); p.invalidate(); });
         p.add(new Panel.Row("OPEN ANDROID SCREENSAVER SETTINGS").disabled(saverPageMissing).info(saverPageMissing ? "NOT ON THIS TV" : "").ok(() -> {
@@ -4167,6 +6383,81 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         p.add(new Panel.Row("SET AS SYSTEM SCREENSAVER").sub().ok(this::openSaverCommands));
         p.selectLabel(0, row == null ? "SCREENSAVER STYLE" : row);
         openPanel(p);
+    }
+
+    // ------------------------------------------------------------------ 2.49 the music screen
+
+    /** Setup, LOOK, SCREENSAVER, ADVANCED. */
+    private void openMusic(String row) {
+        final Panel p = new Panel(this, "saver", "Music screen");
+        p.onBack = () -> openSaver("ADVANCED");
+        final Panel.Row sty = p.add(new Panel.Row("MUSIC SCREEN STYLE").values(MusicLook.clampStyle(prefs.getInt(MusicGate.P_STYLE, MusicLook.NEON)), MusicLook.STYLE_NAMES));
+        sty.change(() -> prefs.edit().putInt(MusicGate.P_STYLE, sty.sel).apply());
+        final Panel.Row aft = p.add(new Panel.Row("MUSIC SCREEN AFTER").values(MusicGate.clampAfter(prefs.getInt(MusicGate.P_AFTER, MusicGate.AFTER_DEFAULT)), MusicGate.AFTER_NAMES));
+        aft.change(() -> prefs.edit().putInt(MusicGate.P_AFTER, aft.sel).apply());
+        final int bars = MusicLook.clampBars(prefs.getInt(MusicGate.P_BARS, MusicLook.BARS_REAL));
+        String said = prefs.getString("musicBarsSaid", MusicBars.NOT_TRIED);
+        if (MusicBars.said.equals(MusicBars.NOT_TRIED)) MusicBars.said = said;
+        // REAL says in its own name when it fell back the last time
+        String real = !MusicBars.permitted(this) ? "REAL (CALM, NOT ALLOWED)" : MusicBars.said.equals(MusicBars.REFUSED) ? "REAL (CALM, REFUSED)"
+                : MusicBars.said.equals(MusicBars.SILENT) ? "REAL (CALM, SILENT)" : "REAL";
+        final Panel.Row mb = p.add(new Panel.Row("MUSIC BARS").values(bars, real, MusicLook.BARS_NAMES[MusicLook.BARS_CALM], MusicLook.BARS_NAMES[MusicLook.BARS_OFF]));
+        mb.change(() -> prefs.edit().putInt(MusicGate.P_BARS, mb.sel).apply());
+        if (!MusicBars.permitted(this)) p.add(new Panel.Row("MUSIC BARS ACCESS").two(MIC_ADB).ok(() -> {
+            try { requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, ASK_BARS); } catch (Throwable t) { toast("Use: " + MIC_ADB); }
+        }));
+        p.add(new Panel.Row("PREVIEW MUSIC SCREEN").ok(() -> startPreview(true, PREVIEW_MUSIC)));
+        final Panel.Row src = p.add(new Panel.Row("MUSIC SOURCE").two(MusicHub.get(this).status()));
+        src.ok(() -> { src.info = MusicHub.get(this).status(); p.invalidate(); });
+        p.selectLabel(0, row == null ? "MUSIC SCREEN STYLE" : row);
+        openPanel(p);
+    }
+
+    private static final int ASK_BARS = 249;
+    private static final int PREVIEW_SAVER = 0, PREVIEW_MUSIC = 1, PREVIEW_IDLE = 2;
+    private int previewKind;
+    /** MUSIC SCREEN AFTER with the overlay service off: when someone last used Deck. */
+    private long musicIdle;
+
+    private final Runnable musicAfter = new Runnable() {
+        @Override public void run() {
+            try { musicAfterTick(); } catch (Throwable ignored) {}
+            h.postDelayed(this, 5000);
+        }
+    };
+
+    /** With the overlay service on, the service does this, over Deck too. Off, only Deck's own home can. */
+    /** 2.49: something of Deck's own is open, so the music screen stays away. */
+    boolean musicBlocked() {
+        return panel != null || test != null || ccUp() || nameBox != null || safeMode || preview != null || keepView != null;
+    }
+
+    private void musicAfterTick() {
+        if (PsService.live != null || !resumed || destroyed || root == null || preview != null || !MusicHub.available(this)) return;
+        MusicGate.Over o = new MusicGate.Over();
+        o.after = prefs.getInt(MusicGate.P_AFTER, MusicGate.AFTER_DEFAULT);
+        o.enabled = prefs.getBoolean(MusicGate.P_ON, true);
+        o.idleMs = SystemClock.uptimeMillis() - musicIdle;
+        if (!o.enabled || MusicGate.afterMs(o.after) == 0 || o.idleMs < MusicGate.afterMs(o.after)) return;
+        MusicHub hub = MusicHub.get(this);
+        hub.refresh();
+        NoteHub nh = NoteHub.peek();
+        o.screenOn = hasWindowFocus();
+        o.playing = hub.playing();
+        o.prompt = musicBlocked();
+        o.noteScene = nh != null && nh.sceneUp;
+        o.noteCards = nh != null && nh.showing();
+        o.codeCard = CodeBoard.showing();
+        o.castPicture = CastState.NOW.on && !hub.airPlaying();
+        o.video = hub.videoPlaying();
+        if (MusicGate.open(o)) startPreview(false, PREVIEW_IDLE);
+    }
+
+    // ---- 2.31 software dim: brightness, idle dim and night light
+
+    private String brightSummary() {
+        DimHub dh = DimHub.get(this);
+        return dh.level() + " PERCENT" + (dh.nightOn() ? ", NIGHT LIGHT ON" : "");
     }
 
     /** The exact adb commands that make Deck's screensaver the system one (the same as tools/enable-screensaver.sh). */
@@ -4191,8 +6482,12 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
      * push ends it (after a 600 ms grace, so the OK that started it cannot). Deck's own wallpaper is
      * released first, so only one decoded wallpaper exists.
      */
-    private void startPreview() {
+    private void startPreview() { startPreview(false, PREVIEW_SAVER); }
+
+    /** @param demo a made up song when nothing plays */
+    private void startPreview(boolean demo, int kind) {
         if (root == null || preview != null || destroyed) return;
+        previewKind = kind;
         if (test != null) removeTest();
         if (quick != null) closeQuick(false);
         if (panel != null) { panel.onBack = null; panel.afterClose = null; closePanel(); }
@@ -4201,8 +6496,13 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         if (pano != null) pano.setPlain(true);
         wallReleased = true;
         final DreamRoot dr = new DreamRoot(this, prefs, () -> h.post(() -> { if (preview != null) stopPreview(true); }));
+        dr.preview = true;
+        dr.musicDemo = demo;
+        dr.withNotes = true;   // 2.32: a note shows as the scene in the preview too (before, only a toast), so DREAM NOTE TEST can try the handoff
         preview = dr;
         root.putPx(dr, 0, 0, root.getWidth() > 0 ? root.getWidth() : Ui.W, root.getHeight() > 0 ? root.getHeight() : Ui.H);
+        dr.setTranslationZ(Ui.px(400));   // 2.21: the focus frame and the wheel tiles sit above plain views by translationZ, so lift the preview over them
+        frame.setVisibility(View.INVISIBLE);
         try {
             dr.start();
         } catch (Throwable t) {
@@ -4218,10 +6518,149 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         preview = null;
         try { dr.stop(); } catch (Throwable ignored) {}
         if (root != null) root.removeView(dr);
+        frameSnap = true;
         wallReleased = false;
         applyWallpaper();
         if (engine != null) engine.kick();
-        if (reopen && !destroyed && resumed) openSaver("PREVIEW SCREENSAVER");
+        boolean fromTests = previewFromTests;
+        previewFromTests = false;
+        int was = previewKind;
+        previewKind = PREVIEW_SAVER;
+        musicIdle = SystemClock.uptimeMillis();
+        // the music screen that opened by itself goes back to where Deck was, not to Setup
+        if (reopen && !destroyed && resumed && was != PREVIEW_IDLE) { if (fromTests) openSetup(SetupMap.TESTS, "DREAM NOTE TEST"); else if (was == PREVIEW_MUSIC) openMusic("PREVIEW MUSIC SCREEN"); else openSaver("PREVIEW SCREENSAVER"); }
+        if (reopen && !destroyed && resumed && !beginShot(DreamShot.claim(SystemClock.uptimeMillis()))) beginHomeFade();   // 2.33: the preview's last picture fades away over Setup. 2.32: the preview left to black, Deck comes back from black
+    }
+
+    // ------------------------------------------------------------------ 2.32 Deck fades in after the screensaver
+
+    private final HomeFadeRun homeFade = new HomeFadeRun();
+    private final Runnable homeFadeTick = new Runnable() {
+        @Override public void run() {
+            if (!homeFade.active() || root == null) return;
+            float a = homeFade.alpha(SystemClock.uptimeMillis());
+            root.setAlpha(a);
+            if (homeFade.active()) { if (homeFade.waiting()) h.postDelayed(this, 40); else root.postOnAnimation(this); }
+            else endHomeFade();
+        }
+    };
+
+    /**
+     * The screensaver left (its exit ended in black) and Deck is coming back. Deck starts black and fades in. Reduce effects does
+     * nothing. It starts at the window focus, or after a short wait, and ends by time whatever happens.
+     */
+    private void beginHomeFade() {
+        try {
+            if (root == null || destroyed) return;
+            if (!homeFade.begin(SystemClock.uptimeMillis(), prefs.getBoolean("reduce", false))) return;
+            try { getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF000000)); } catch (Throwable ignored) {}
+            root.setAlpha(0f);
+            h.removeCallbacks(homeFadeTick);
+            h.postDelayed(homeFadeTick, 40);
+        } catch (Throwable t) {
+            finishHomeFade();
+        }
+    }
+
+    /** Home is fully there at once. */
+    private void finishHomeFade() {
+        if (!homeFade.active()) return;
+        homeFade.finish();
+        h.removeCallbacks(homeFadeTick);
+        endHomeFade();
+    }
+
+    private void endHomeFade() {
+        try { if (root != null) root.setAlpha(1f); } catch (Throwable ignored) {}
+        try { getWindow().setBackgroundDrawable(null); } catch (Throwable ignored) {}
+    }
+
+    // ------------------------------------------------------------------ 2.33 the screensaver's last picture fades away over Deck
+
+    private final ShotRun shotRun = new ShotRun();
+    private ShotView shotView;
+    /** 2.33: the pack wallpaper is being decoded, so the picture waits for it (at most the 700 ms fallback). */
+    private boolean wallPending;
+    private long shotBegan;
+    private final Runnable shotTick = new Runnable() {
+        @Override public void run() {
+            ShotView v = shotView;
+            if (v == null || !shotRun.active()) { endShot(); return; }
+            long now = SystemClock.uptimeMillis();
+            boolean wasWaiting = shotRun.waiting();
+            float pr = shotRun.progress(now);
+            if (wasWaiting && !shotRun.waiting()) logShot("STARTED " + shotRun.why() + " AFTER " + (now - shotBegan) + " MS");
+            if (!shotRun.active()) { endShot(); return; }
+            v.update(now, pr, shotRun.running());
+            if (shotRun.waiting()) h.postDelayed(this, 40); else v.postOnAnimation(this);
+        }
+    };
+
+    private void logShot(String what) {
+        try { LinkLog.get(this).add(LinkLogFmt.K_NOTE, "HOME PICTURE " + what); } catch (Throwable ignored) {}
+    }
+
+    /**
+     * CROSS FADE: the screensaver's last picture (one bitmap) goes over Deck's whole screen on its first frame. Deck draws under it. When
+     * Deck has drawn a frame, has the window focus and its wallpaper, or after 700 ms, the picture leaves in the chosen style and Deck's
+     * own screen shows through. It ends by time (2.5 s at the latest), a fresh key finishes it, Reduce effects never starts it.
+     * @return true when the picture is on screen. False frees it and the caller uses the black fade in.
+     */
+    private boolean beginShot(DreamShot.Shot s) {
+        if (s == null) return false;
+        try {
+            if (root == null || destroyed || shotView != null) { s.release(); return false; }
+            long now = SystemClock.uptimeMillis();
+            if (!shotRun.begin(now, s.durMs, prefs.getBoolean("reduce", false), wallPending, hasWindowFocus())) { s.release(); return false; }
+            shotBegan = now;
+            ShotView v = new ShotView(this, s, shotRun);
+            shotView = v;
+            root.putPx(v, 0, 0, root.getWidth() > 0 ? root.getWidth() : Ui.W, root.getHeight() > 0 ? root.getHeight() : Ui.H);
+            v.setTranslationZ(Ui.px(500));   // above the wheel tiles and the focus frame, like the preview (2.21)
+            logShot("COVERS VISOR " + TransitionStyle.NAMES[s.style] + " " + s.durMs + " MS");
+            h.removeCallbacks(shotTick);
+            h.postDelayed(shotTick, 40);
+            return true;
+        } catch (Throwable t) {
+            finishShot();
+            s.release();
+            return false;
+        }
+    }
+
+    /** The picture is gone at once and freed. */
+    private void finishShot() {
+        if (shotView == null && !shotRun.active()) return;
+        shotRun.finish();
+        h.removeCallbacks(shotTick);
+        endShot();
+    }
+
+    private void endShot() {
+        h.removeCallbacks(shotTick);
+        ShotView v = shotView;
+        shotView = null;
+        shotRun.finish();
+        if (v == null) return;
+        try { if (root != null) root.removeView(v); } catch (Throwable ignored) {}
+        v.release();
+    }
+
+    /** The wallpaper decode ended (loaded or failed): the picture need not wait for it any more. */
+    private void wallSettled() {
+        wallPending = false;
+        shotRun.wallReady();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && shotRun.waiting()) { shotRun.focus(); h.removeCallbacks(shotTick); h.post(shotTick); }   // 2.33
+        if (hasFocus && homeFade.waiting()) {
+            homeFade.focus(SystemClock.uptimeMillis());
+            h.removeCallbacks(homeFadeTick);
+            h.post(homeFadeTick);
+        }
     }
 
     // ------------------------------------------------------------------ 2.3 animations
@@ -4257,8 +6696,9 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
     /** Setup > ANIMATIONS > OPTIONS FLYOUT: rows generated from the schema, a PREVIEW and per screen switches. */
     private void openAnimOptions(String row) {
         final Panel p = new Panel(this, "anim", "Options flyout");
-        p.onBack = () -> openSettings(T_ANIM, "OPTIONS FLYOUT");
+        p.onBack = () -> openSetup(SetupMap.LOOK_ADV, "OPTIONS FLYOUT");
         p.add(new Panel.Row("PREVIEW").info("PLAYS IT ON A SAMPLE APP").sub().ok(this::openAnimPreview));
+        p.add(new Panel.Row("HOW IT WORKS").two("EACH ANIMATION HAS ITS OWN OPTIONS. OPTIONS FLYOUT DRIVES EVERY MENU, THE PS MENU AND TOASTS. ANY KEY FINISHES AN ANIMATION AT ONCE."));
         for (AnimOption o : anim.options) if (!o.key.startsWith("screen.")) p.add(animRow(p, o));
         p.add(new Panel.Row("SCREENS").two("TURN ONE OFF TO SHOW IT WITHOUT ANIMATION. REDUCE EFFECTS STILL WINS."));
         for (AnimOption o : anim.options) if (o.key.startsWith("screen.")) p.add(animRow(p, o));
@@ -4371,7 +6811,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
 
     private void openHomeCommands() {
         final Panel p = new Panel(this, "homecmds", "Default home: adb commands");
-        p.onBack = () -> openSettings(T_SYSTEM, "HOME ADB COMMANDS");
+        p.onBack = () -> openAdbLab(0, "HOME ADB COMMANDS");
         p.add(new Panel.Row("NOW").two("DEFAULT HOME: " + homeStatus()));
         p.add(new Panel.Row("1. MAKE VISOR THE HOME ROLE").two("adb shell cmd role add-role-holder --user 0 android.app.role.HOME " + getPackageName()));
         p.add(new Panel.Row("2. SET THE HOME ACTIVITY").two("adb shell cmd package set-home-activity " + getPackageName() + "/.HomeActivity"));
@@ -4383,7 +6823,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
 
     private void openInstallPack() {
         final Panel p = new Panel(this, "install", "Install sound pack");
-        p.onBack = () -> openSettings(T_SOUND, "INSTALL PACK");
+        p.onBack = () -> openSetup(SetupMap.SOUND_ADV, "INSTALL PACK");
         final File dir = sounds.packsDir();
         if (dir == null) {
             p.add(new Panel.Row("STORAGE NOT AVAILABLE").info("TRY AGAIN LATER"));
@@ -4405,6 +6845,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
                             prefs.edit().putString("soundPack", packName).apply();
                             sounds.loadPack(packName, true);
                             toast("Installed " + r.name);
+                            if (needsMatch(r.name) && panel == p && !p.closing) { openSoundMatch(r.name); return; }
                         } else {
                             fx(SoundMap.ERROR);
                             toast("Install failed: " + r.error);
@@ -4416,11 +6857,68 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         }
         p.add(new Panel.Row("BUILT-IN").info(packName.isEmpty() ? "ACTIVE" : "OK TO USE").ok(() -> usePack("")));
         for (final String pk : sounds.listPacks()) {
+            final File folder = new File(dir, pk);
+            if (needsMatch(pk)) {
+                p.add(new Panel.Row("PACK  " + pk).info("OK TO MATCH SOUNDS").sub().ok(() -> openSoundMatch(pk)));
+                continue;
+            }
             p.add(new Panel.Row("PACK  " + pk).info(pk.equals(packName) ? "ACTIVE  " + sounds.status : "OK TO USE").ok(() -> usePack(pk)));
+            if (SmartReview.saved(SmartPacks.json(folder))) p.add(new Panel.Row("MATCH  " + pk).info("OK TO CHANGE ITS SOUNDS").sub().ok(() -> openSoundMatch(pk)));
         }
         if (zs.length == 0) p.add(new Panel.Row("NO ZIPS YET").two("PUT A .ZIP IN Android/data/" + getPackageName() + "/files/soundpacks"));
         p.add(new Panel.Row("FROM A PHONE (TERMUX)").two("bash install-soundpack.sh TVIP:PORT mypack.zip"));
         p.add(new Panel.Row("LAST RESULT").two(zipStatus));
+        openPanel(p);
+    }
+
+    private boolean needsMatch(String pack) {
+        File d = sounds == null || pack == null || pack.isEmpty() ? null : sounds.packsDir();
+        try { return d != null && SmartPacks.needs(new File(d, pack)); } catch (Throwable t) { return false; }
+    }
+
+    /** 2.42: the review of a smart import. Left and Right pick a file, OK plays it, SAVE writes pack.json. */
+    private void openSoundMatch(final String pack) {
+        final File dir = sounds == null || sounds.packsDir() == null ? null : new File(sounds.packsDir(), pack);
+        if (dir == null || !dir.isDirectory()) { toast("Sound pack not found"); return; }
+        SmartPacks.offered(dir);
+        final SmartReview review = SmartPacks.review(dir);
+        final Panel p = new Panel(this, "sndmatch", "Match sounds  " + pack);
+        p.onBack = () -> {
+            toast("Nothing saved");
+            openInstallPack();
+        };
+        final ArrayList<Panel.Row> rows = new ArrayList<>();
+        final ArrayList<Integer> events = new ArrayList<>();
+        for (int t = 0; t < SmartReview.TABS.length; t++) {
+            p.tab(SmartReview.TABS[t]);
+            for (final int ev : SmartReview.TAB_EVENTS[t]) {
+                final Panel.Row r = new Panel.Row(SmartReview.label(ev)).id("MATCH SOUND").values(review.selected(ev), review.choices(ev));
+                r.change(() -> review.select(ev, r.sel));
+                r.preview(() -> {
+                    String f = review.file(ev);
+                    sounds.preview(f == null ? null : new File(dir, f), ev);
+                });
+                p.add(r);
+                rows.add(r);
+                events.add(ev);
+            }
+            p.add(new Panel.Row("SAVE").info(t == 0 ? "OK TO KEEP THESE" : "OK TO KEEP ALL TABS").ok(() -> {
+                if (!SmartPacks.save(dir, review)) {
+                    fx(SoundMap.ERROR);
+                    toast("Could not save the pack");
+                    return;
+                }
+                usePack(pack);
+                toast("Saved. " + review.found() + " sounds from " + pack);
+                openInstallPack();
+            }));
+            p.add(new Panel.Row("PUT IT BACK").info("UNDO YOUR CHANGES").ok(() -> {
+                review.reset();
+                for (int i = 0; i < rows.size(); i++) rows.get(i).sel = review.selected(events.get(i));
+                p.invalidate();
+            }));
+        }
+        p.select(0, 0);
         openPanel(p);
     }
 
@@ -4436,7 +6934,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         p.onBack = () -> {
             if (report != null) { report.close(); report = null; }
             applyLight();
-            openSettings(T_PAD, "CONTROLLER REPORT");
+            openSetup(SetupMap.TESTS, "CONTROLLER REPORT");
         };
         if (Build.VERSION.SDK_INT < 31) {
             p.add(new Panel.Row("NEEDS ANDROID 12").info("THIS BOX IS OLDER"));
@@ -4517,7 +7015,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
 
     private void openCustomColors() {
         final Panel p = new Panel(this, "custom", "Custom colors");
-        p.onBack = () -> openSettings(T_LOOK, "CUSTOM COLORS");
+        p.onBack = () -> openSetup(SetupMap.LOOK, "CUSTOM COLORS");
         if (themeIdx != Ui.CUSTOM) {
             themeIdx = Ui.CUSTOM;
             prefs.edit().putInt("theme", themeIdx).apply();
@@ -4551,7 +7049,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
             sync.run();
             p.invalidate();
         });
-        p.add(new Panel.Row("DONE").ok(() -> openSettings(T_LOOK, "THEME")));
+        p.add(new Panel.Row("DONE").ok(() -> openSetup(SetupMap.LOOK, "THEME")));
         openPanel(p);
     }
 
@@ -4606,7 +7104,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
     /** Setup, LOOK, THEME EDITOR: five colours with hue, saturation and brightness, a readability check, and theme files. */
     private void openThemeEditor(String row) {
         final Panel p = new Panel(this, "themeed", "Theme editor");
-        p.onBack = () -> openSettings(T_LOOK, "THEME EDITOR");
+        p.onBack = () -> openSetup(SetupMap.LOOK_ADV, "THEME EDITOR");
         final ThemeSpec[] cur = {currentCustomSpec()};
         if (themeIdx != Ui.CUSTOM) saveSpec(cur[0]);
         final Panel.Row which = p.add(new Panel.Row("COLOR").values(0, "ACCENT", "SECOND ACCENT", "BACKGROUND", "PANEL", "TEXT").swatch());
@@ -4683,7 +7181,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
 
     private void openLightColor() {
         final Panel p = new Panel(this, "light", "Light bar color");
-        p.onBack = () -> openSettings(T_PAD, "LIGHT COLOR");
+        p.onBack = () -> openSetup(SetupMap.SOUND, "LIGHT COLOR");
         if (lightMode != 2) {
             lightMode = 2;
             prefs.edit().putInt("lightMode", 2).apply();
@@ -4719,7 +7217,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
 
     private void openTests(int tab) {
         final Panel p = new Panel(this, "test", "Test sounds and haptics");
-        p.onBack = () -> openSettings(tab == 0 ? T_SOUND : T_PAD, tab == 0 ? "TEST SOUNDS" : "TEST HAPTICS");
+        p.onBack = () -> openSetup(SetupMap.TESTS, tab == 0 ? "TEST SOUNDS" : "TEST HAPTICS");
         p.tab("SOUNDS");
         for (int i = 0; i < SoundMap.EVENTS.length; i++) {
             final int ev = i;
@@ -4740,7 +7238,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         p.add(new Panel.Row("wheel_hum (1.5 s demo)").ok(() -> {
             if (testHaptic(-1, st, p)) humDemo(0);
         }));
-        p.select(tab, tab == 1 ? 1 : 0);
+        p.select(tab, -1);
         openPanel(p);
     }
 
@@ -4973,38 +7471,16 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
     private int psStatus() { return PsSetup.status(PsSetup.listed(a11yList()), a11yOn(), PsService.live != null); }
 
     /** Setup, PAD: status, evidence, switches and the two sub screens. */
-    private void addPsOverlayRows(final Panel p) {
-        String list = a11yList();
-        boolean listed = PsSetup.listed(list), on = a11yOn();
-        int st = psStatus();
-        boolean seenSvc = prefs.getBoolean(PsService.PREF_SEEN, false);
-        p.add(new Panel.Row("PS OVERLAY: " + PsSetup.STATUS[st]).two(PsSetup.statusLine(st, listed, on)));
-        p.add(new Panel.Row("PS SEEN BY THE OVERLAY SERVICE").info(st != PsSetup.ON && !seenSvc ? "SERVICE NOT RUNNING" : (seenSvc ? "YES" : "NO, PRESS IT ON THE HOME SCREEN")));
-        p.add(new Panel.Row("DOES IT WORK ON THIS BOX").two(PsSetup.verdict(st, psSeen, seenSvc)));
-        String l = prefs.getString(PsService.PREF_LAUNCH, "");
-        p.add(new Panel.Row("OPENING APPS FROM THE OVERLAY").info("ok".equals(l) ? "WORKS" : ("blocked".equals(l) ? "BLOCKED BY ANDROID" : "NOT TRIED YET")));
-        p.add(new Panel.Row("SHOW ENABLE COMMANDS").sub().ok(this::openPsCommands));
-        p.add(new Panel.Row("TEST PS OVERLAY").ok(() -> {
-            PsService s = PsService.live;
-            if (s == null) { fx(SoundMap.ERROR); toast("The PS overlay service is not running. See SHOW ENABLE COMMANDS."); return; }
-            if (!s.openTest()) { fx(SoundMap.ERROR); toast("The overlay window could not open"); }
-        }));
-        final Panel.Row cap = p.add(new Panel.Row("OVERLAY CAPTURE").values(prefs.getBoolean(PsService.PREF_CAPTURE, true) ? 1 : 0, "OFF", "ON"));
-        cap.change(() -> prefs.edit().putBoolean(PsService.PREF_CAPTURE, cap.sel == 1).apply());
-        final Panel.Row gd = p.add(new Panel.Row("GAMES KEEP THE PS BUTTON").values(prefs.getBoolean(PsRules.KEY_GAMES, true) ? 1 : 0, "OFF", "ON"));
-        gd.change(() -> prefs.edit().putBoolean(PsRules.KEY_GAMES, gd.sel == 1).apply());
-        p.add(new Panel.Row("PS BUTTON APPS").sub().ok(() -> openPsApps(0)));
-    }
-
     private void openPsCommands() {
         final Panel p = new Panel(this, "pscmds", "PS overlay: adb commands");
-        p.onBack = () -> openSettings(T_PAD, "SHOW ENABLE COMMANDS");
+        p.onBack = () -> openSetup(SetupMap.CONTROLS_ADV, "SHOW ENABLE COMMANDS");
         String list = a11yList();
         int st = psStatus();
         p.add(new Panel.Row("NOW").two("PS OVERLAY: " + PsSetup.statusLine(st, PsSetup.listed(list), a11yOn())));
         int others = PsSetup.parse(PsSetup.withoutDeck(list)).size();
         p.add(new Panel.Row("OTHER ACCESSIBILITY SERVICES ON").info(list == null ? "UNKNOWN" : String.valueOf(others)));
         p.add(new Panel.Row("EASIEST: FROM TERMUX ON YOUR PHONE").two("bash enable-ps-overlay.sh TVIP:PORT on"));
+        p.add(new Panel.Row("IF IT SWITCHES ITSELF OFF AGAIN").two("adb shell appops set com.nokoding.deck ACCESS_RESTRICTED_SETTINGS allow   (THE SCRIPT ABOVE DOES THIS TOO)"));
         if (others == 0) {
             p.add(new Panel.Row("OR 1. ADD VISOR'S SERVICE").two("adb shell settings put secure enabled_accessibility_services " + PsSetup.SHORT));
             p.add(new Panel.Row("2. TURN ACCESSIBILITY ON").two("adb shell settings put secure accessibility_enabled 1"));
@@ -5023,6 +7499,342 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         openPanel(p);
     }
 
+    // ------------------------------------------------------------------ 2.27 GRANT MYSELF and ADB LAB
+
+    private java.util.ArrayList<String> grantLines = new java.util.ArrayList<>();
+    private String grantSummary = "NOT RUN YET";
+
+    private String selfGrantStatus() {
+        return SelfGrant.status(SelfGrantRunner.holds(this), SelfGrantRunner.listenerListed(this), NoteHub.get(this).listenerUp,
+                SelfGrantRunner.serviceListed(this), PsService.live != null);
+    }
+
+    private String listenerWord() {
+        if (!SelfGrantRunner.listenerInBuild(this)) return "NOT IN THIS BUILD";
+        if (NoteHub.get(this).listenerUp) return "RUNNING";
+        return SelfGrantRunner.listenerListed(this) ? "LISTED, NOT RUNNING" : "NOT LISTED";
+    }
+
+    private String serviceWord() {
+        if (PsService.live != null) return "RUNNING";
+        return SelfGrantRunner.serviceListed(this) ? "LISTED, NOT RUNNING" : "NOT LISTED";
+    }
+
+    /** Setup, SYSTEM, GRANT MYSELF: Deck writes its own notification listener and overlay service into the secure settings. */
+    private void openGrantMyself(String row) {
+        final Panel p = new Panel(this, "adblab", "Grant myself");
+        p.onBack = () -> openAdbLab(0, "GRANT MYSELF");
+        p.add(new Panel.Row("SECURE SETTINGS PERMISSION").info(SelfGrantRunner.holds(this) ? "HELD" : "NOT HELD, ONE ADB GRANT NEEDED"));
+        p.add(new Panel.Row("NOTIFICATION LISTENER").info(listenerWord()));
+        p.add(new Panel.Row("ACCESSIBILITY SERVICE").info(serviceWord()));
+        p.add(new Panel.Row("GRANT NOW").ok(() -> {
+            SelfGrant.Report r = SelfGrantRunner.grant(this, true, true);
+            grantLines = new java.util.ArrayList<>(r.lines);
+            grantSummary = r.summary;
+            toast(r.summary);
+            openGrantMyself("GRANT NOW");
+            // a written setting is not a running service: look again a moment later and say what Android did
+            h.postDelayed(() -> {
+                if (r.needsPermission || r.refused) return;
+                if (SelfGrantRunner.listenerInBuild(this)) grantLines.add(SelfGrant.live("NOTIFICATION ACCESS", SelfGrantRunner.listenerListed(this), NoteHub.get(this).listenerUp));
+                grantLines.add(SelfGrant.live("OVERLAY SERVICE", SelfGrantRunner.serviceListed(this), PsService.live != null));
+                if (panel != null && !panel.closing && "adblab".equals(panel.kind) && "Grant myself".equals(panel.title)) openGrantMyself("GRANT NOW");
+            }, 2500);
+        }));
+        p.add(new Panel.Row("TAKE BACK").danger().confirm("PRESS OK AGAIN TO TAKE VISOR'S TWO ENTRIES OUT").ok(() -> {
+            SelfGrant.Report r = SelfGrantRunner.revoke(this);
+            grantLines = new java.util.ArrayList<>(r.lines);
+            grantSummary = r.summary;
+            toast(r.summary);
+            openGrantMyself("TAKE BACK");
+        }));
+        p.add(new Panel.Row("LAST RESULT").two(grantSummary));
+        int n = 1;
+        for (String line : grantLines) { String name = "RESULT " + (n++); p.add(new Panel.Row(name).two(line)); }
+        p.add(new Panel.Row("STILL NEEDS ADB").two(String.join(", ", SelfGrant.stillNeedsAdb())));
+        p.add(new Panel.Row("ABOUT GRANT MYSELF").two("VISOR WRITES ITS OWN ENTRIES INTO THE TWO SECURE SETTING LISTS AND KEEPS EVERY OTHER APP'S ENTRY. IT HAS NOT BEEN TRIED ON A TV: ANDROID MAY STILL REFUSE TO START A SIDELOADED SERVICE, AND THEN THE RESULT SAYS SO."));
+        p.selectLabel(0, row == null ? "GRANT NOW" : row);
+        openPanel(p);
+    }
+
+    // ------------------------------------------------------------------ 2.30 SETUP MYSELF
+
+    private int shellPick;   // 2.30: the preset chosen in the ADB LAB shell box
+
+    /** Setup, SYSTEM, ADB LAB, SETUP MYSELF: after a connect, runs the user's setup list on this TV, each line with its result. */
+    private void openSetupMyself(String row) {
+        AdbLabRunner.ensureBridge(this);
+        final Panel p = new Panel(this, "adbclient", "Setup myself");
+        p.onBack = () -> { AdbSetupRunner.onChange = null; openAdbLab(0, "SETUP STEPS"); };
+        final AdbBridge bridge = AdbBridges.get();
+        p.add(new Panel.Row("ADB CONNECTION").info(AdbSetupRunner.connection(bridge)));
+        p.add(new Panel.Row("RUN SETUP").ok(() -> {
+            String why = AdbSetupRunner.start(this);
+            if (why != null) toast(why);
+            openSetupMyself("RUN SETUP");
+        }));
+        p.add(new Panel.Row("SETUP RESULT").two(bridge.available() ? AdbSetupRunner.run.summary() : AdbResult.NEEDS_CLIENT));
+        int n = 0;
+        for (String line : AdbSetupRunner.run.lines()) { String name = "SETUP STEP " + (++n); p.add(new Panel.Row(name).two(line)); }
+        p.add(new Panel.Row("TAKE BACK").danger().confirm("PRESS OK AGAIN TO DELETE VISOR'S ADB KEY AND THE SAVED CONNECTION").ok(() -> {
+            toast(AdbSetupRunner.takeBack(this));
+            openSetupMyself("TAKE BACK");
+        }));
+        p.add(new Panel.Row("ABOUT SETUP MYSELF").two("RUNS ELEVEN LINES ON THIS TV THROUGH VISOR'S OWN ADB CLIENT, EACH READ FIRST, SET ONLY IF NEEDED, THEN READ AGAIN. NOTHING OUTSIDE THE LIST RUNS. IT HAS NOT BEEN TRIED ON A TV."));
+        p.selectLabel(0, row == null ? "RUN SETUP" : row);
+        AdbSetupRunner.onChange = () -> {
+            if (destroyed || panel != p || p.closing) return;
+            String keep = null;
+            try { keep = p.rows().get(p.focus).label; } catch (Throwable ignored) {}
+            openSetupMyself(keep);
+        };
+        openPanel(p);
+    }
+
+    private void adbRefresh(final Panel p, final int tab, final String row, long ms) {
+        h.postDelayed(() -> { if (panel == p && !p.closing) openAdbLab(tab, p.focus < 0 ? null : row); }, ms);   // 2.37: the strip keeps the focus
+    }
+
+    // ------------------------------------------------------------------ 2.47 ADB LAB, the short screen
+
+    private boolean labConnecting;
+    private String labLast = "NOTHING YET";
+    private int labLastFrom;   // 0: labLast, 1: the pairing flow, 2: the setup run
+
+    private String labStatus(AdbBridge b) {
+        boolean connected = b.connected();
+        return AdbLabPlan.status(b.available(), connected, connected ? b.where() : "", AdbPairRunner.flow.phase(), AdbPairRunner.tail.active(),
+                labConnecting || AdbLabRunner.connectState == AdbPairTail.RUNNING, AdbAutoConnect.paired(this));
+    }
+
+    private String labResult() {
+        if (labLastFrom == 1) return AdbPairRunner.summary();
+        if (labLastFrom == 2) {
+            String g = AdbSetupRunner.grantNote;
+            return AdbSetupRunner.run.summary() + (g.isEmpty() ? "" : ". " + g);
+        }
+        return labLast;
+    }
+
+    private void labSay(String text) {
+        labLast = text;
+        labLastFrom = 0;
+    }
+
+    private boolean onAdbHome() { return panel != null && !panel.closing && "adblab".equals(panel.kind) && "ADB lab".equals(panel.title); }
+
+    private void labRedraw() {
+        if (destroyed || !onAdbHome()) return;
+        String keep = null;
+        try { keep = panel.rows().get(panel.focus).label; } catch (Throwable ignored) {}
+        openAdbHome(keep);
+    }
+
+    /** CONNECT: reconnects when Deck has paired before, else starts pairing. A reconnect that fails goes on to pairing. */
+    private void labConnect() {
+        final AdbBridge b = AdbBridges.get();
+        boolean busy = labConnecting || AdbPairRunner.flow.active() || AdbPairRunner.tail.active() || AdbLabRunner.connectState == AdbPairTail.RUNNING;
+        int what = AdbLabPlan.connect(b.available(), b.connected(), busy, b.hasKey(), AdbAutoConnect.paired(this),
+                AdbDialogParse.validPort(AdbLabRunner.connectPortNow()));
+        if (what == AdbLabPlan.NO_CLIENT) labSay(AdbResult.NEEDS_CLIENT);
+        else if (what == AdbLabPlan.ALREADY) toast("Already connected");
+        else if (what == AdbLabPlan.BUSY) toast("Already working on it");
+        else if (what == AdbLabPlan.PAIR) labPair();
+        else {
+            labConnecting = true;
+            labSay(AdbLabPlan.CONNECTING);
+            final Context app = getApplicationContext();
+            final boolean port = what == AdbLabPlan.USE_PORT;
+            if (port) AdbLabRunner.runConnect();
+            Thread t = new Thread(() -> {
+                // a port read off the screen is connecting already: wait for its answer
+                for (int i = 0; port && i < 60 && AdbLabRunner.connectState == AdbPairTail.RUNNING; i++) android.os.SystemClock.sleep(500);
+                final boolean ok = port ? AdbBridges.get().connected() : AdbAutoConnect.retry(app);
+                h.post(() -> {
+                    labConnecting = false;
+                    if (destroyed) return;
+                    labSay(ok ? "CONNECTED" : "COULD NOT CONNECT");
+                    if (!ok && resumed && onAdbHome()) labPair();
+                    labRedraw();
+                });
+            }, "deck-adb-connect");
+            t.setDaemon(true);
+            t.start();
+        }
+    }
+
+    private void labPair() {
+        AdbPairRunner.start(this);
+        labLastFrom = 1;
+    }
+
+    /** SETUP MYSELF and GRANT MYSELF in one press. */
+    private void labSetup() {
+        final AdbBridge b = AdbBridges.get();
+        int what = AdbLabPlan.setup(b.available(), b.connected(), SelfGrantRunner.holds(this), AdbSetupRunner.run.running());
+        if (what == AdbLabPlan.RUNNING) toast("Setup is already running");
+        else if (what == AdbLabPlan.NEED_CONNECT) { labSay("PRESS CONNECT FIRST"); toast("Press CONNECT first"); }
+        else if (what == AdbLabPlan.GRANT_ONLY) {
+            SelfGrant.Report r = SelfGrantRunner.grant(this, true, true);
+            grantLines = new java.util.ArrayList<>(r.lines);
+            grantSummary = r.summary;
+            labSay(r.summary + ". CONNECT FOR THE OTHER SETUP LINES");
+            toast(r.summary);
+        } else {
+            String why = AdbSetupRunner.start(this, true);
+            if (why != null) labSay(why);
+            else labLastFrom = 2;
+        }
+    }
+
+    /** 2.53: ADB LAB, ALLOWED PHONES: the phones that may run commands. OK twice forgets one. */
+    private void openAllowedPhones() {
+        final PhoneAdbDoor door = PhoneAdbDoors.get();
+        if (door == null) return;
+        final Panel p = new Panel(this, "adbphones", "Allowed phones");
+        p.onBack = () -> openAdbHome("ALLOWED PHONES");
+        java.util.ArrayList<String[]> phones = door.phones(this);
+        p.add(new Panel.Row("ALLOWED PHONES").two(phones.isEmpty() ? "NO PHONE YET. TAP CONNECT IN VISOR LINK, ADB TERMINAL."
+                : "OK ON A PHONE TWICE FORGETS IT."));
+        for (String[] ph : phones) {
+            final String print = ph[0];
+            p.add(new Panel.Row(ph[1].toUpperCase(Locale.ROOT)).info("CODE " + ph[2]).danger().confirm("PRESS OK AGAIN TO FORGET THIS PHONE")
+                    .ok(() -> door.forget(this, print, said -> { toast(said); if (panel == p && !p.closing) openAllowedPhones(); })));
+        }
+        openPanel(p);
+    }
+
+    /** Setup, SYSTEM, ADB LAB: one status line, the two buttons, and everything else behind ADVANCED. */
+    private void openAdbHome(String row) {
+        AdbLabRunner.ensureBridge(this);
+        final Panel p = new Panel(this, "adblab", "ADB lab");
+        p.onBack = () -> { AdbSetupRunner.onChange = null; AdbPairRunner.onChange = null; openSettings(T_SYSTEM, "ADB LAB"); };
+        p.add(new Panel.Row("STATUS").two(labStatus(AdbBridges.get())));
+        p.add(new Panel.Row("CONNECT").ok(() -> { labConnect(); labRedraw(); h.postDelayed(this::labRedraw, 900); }));
+        p.add(new Panel.Row("SETUP MYSELF").ok(() -> { labSetup(); labRedraw(); }));
+        if (canResolve(new Intent(Settings.ACTION_HOME_SETTINGS)))
+            p.add(new Panel.Row("DEFAULT HOME APP").ok(() -> startFirst(new Intent(Settings.ACTION_HOME_SETTINGS))));
+        if (PhoneAdbDoors.get() != null && AdbBridges.get().available())   // 2.53
+            p.add(new Panel.Row("ALLOWED PHONES").sub().ok(this::openAllowedPhones));
+        p.add(new Panel.Row("LAST RESULT").two(labResult()));
+        p.add(new Panel.Row("ADVANCED").sub().ok(() -> openAdbLab(0, null)));
+        p.selectLabel(0, row == null ? "CONNECT" : row);
+        AdbPairRunner.onChange = () -> h.postDelayed(this::labRedraw, 100);
+        AdbSetupRunner.onChange = this::labRedraw;
+        openPanel(p);
+    }
+
+    /** ADB LAB, ADVANCED: the pairing tests, the log, the guide and the shell box. */
+    private void openAdbLab(int tab, String row) {
+        final Panel p = new Panel(this, "adblab", "ADB lab advanced");
+        p.onBack = () -> openAdbHome("ADVANCED");
+        AdbLabRunner.ensureBridge(this);   // 2.30: plugs the real adb client in when this build has one
+        final AdbBridge bridge = AdbBridges.get();
+
+        p.tab("TEST");
+        // 2.28 START PAIRING: the whole chain behind one button, with each step reported below it
+        p.add(new Panel.Row("START PAIRING").info(AdbPairRunner.summary()).ok(() -> {
+            AdbPairRunner.start(this);
+            adbRefresh(p, 0, "START PAIRING", 300);
+        }));
+        java.util.List<String> pairLines = AdbPairRunner.lines();
+        if (AdbPairRunner.flow.phase() == AdbPairFlow.IDLE) {
+            p.add(new Panel.Row("PAIRING STEPS").two("PRESS START PAIRING. IT TURNS THE OVERLAY SERVICE ON, TURNS AUTO READ ON, OPENS WIRELESS DEBUGGING AND TELLS YOU THE ONE THING TO PRESS BY HAND." + (bridge.available() ? " THEN IT PAIRS AND CONNECTS BY ITSELF." : "")));
+        } else {
+            int pn = 0;
+            for (String line : pairLines) { String name = "PAIRING STEP " + (++pn); p.add(new Panel.Row(name).two(line)); }
+        }
+        p.add(new Panel.Row("GRANT MYSELF").info(selfGrantStatus()).sub().ok(() -> openGrantMyself(null)));
+        p.add(new Panel.Row("SETUP STEPS").info(AdbSetupRunner.summary(AdbBridges.get())).sub().ok(() -> openSetupMyself(null)));
+        if (stockHomeEnabled()) p.add(new Panel.Row("OPEN GOOGLE TV HOME").ok(() -> startFirst(stockHomeIntent())));
+        p.add(new Panel.Row("HOME ADB COMMANDS").sub().ok(this::openHomeCommands));
+        p.add(new Panel.Row("ADB CLIENT").info(bridge.available() ? bridge.name() + (bridge.connected() ? ", CONNECTED TO " + bridge.where() : ", NOT CONNECTED") : "NEEDS ADB CLIENT"));
+        p.add(new Panel.Row("OPEN WIRELESS DEBUGGING").ok(() -> {
+            String opened = AdbLabRunner.openWirelessDebugging(this);
+            toast(opened == null ? "Nothing opened. Settings → System → Developer options → Wireless debugging." : "Opened: " + opened);
+        }));
+        final Panel.Row auto = p.add(new Panel.Row("AUTO READ").values(AdbLabRunner.autoRead && AdbLabRunner.watching() ? 1 : 0, "OFF", "ON"));
+        auto.change(() -> {
+            if (auto.sel == 1) {
+                if (!AdbLabRunner.arm(this, true, AdbLabRunner.keypadMode)) toast("The overlay service is not running. Press SETUP MYSELF in ADB lab.");
+                else toast("Watching Settings for 3 minutes. Open the pairing dialog now.");
+            } else {
+                AdbLabRunner.autoRead = false;
+                if (!AdbLabRunner.keypadMode) AdbLabRunner.disarm("TURNED OFF");
+            }
+            adbRefresh(p, 0, "AUTO READ", 300);
+        });
+        p.add(new Panel.Row("AUTO READ STATE").two(AdbLabRunner.stateText()));
+        AdbDialogParse.Merge m = AdbLabRunner.seen;
+        p.add(new Panel.Row("PORT AND CODE READ").info(m.pairPort > 0 || !m.code.isEmpty() ? "PORT " + (m.pairPort > 0 ? m.pairPort : "NOT READ") + ", CODE " + (m.code.isEmpty() ? "NOT READ" : m.code) : "NOTHING READ YET"));
+        p.add(new Panel.Row("CONNECT PORT READ").info(m.connectPort > 0 ? String.valueOf(m.connectPort) : "NOT READ"));
+        final Panel.Row pad = p.add(new Panel.Row("OVERLAY KEYPAD").values(AdbLabRunner.keypadMode && AdbLabRunner.watching() ? 1 : 0, "OFF", "ON"));
+        pad.change(() -> {
+            if (pad.sel == 1) {
+                if (!AdbLabRunner.arm(this, AdbLabRunner.autoRead, true)) toast("The overlay service is not running. Press SETUP MYSELF in ADB lab.");
+                else toast("Keypad ready for 3 minutes. It shows when the pairing dialog is read, or press Menu to show it.");
+            } else {
+                AdbLabRunner.keypadMode = false;
+                AdbLabRunner.hideKeypad("TURNED OFF");
+                if (!AdbLabRunner.autoRead) AdbLabRunner.disarm("TURNED OFF");
+            }
+            adbRefresh(p, 0, "OVERLAY KEYPAD", 300);
+        });
+        p.add(new Panel.Row("TRY KEYPAD HERE").ok(() -> {
+            if (PsService.live == null) { toast("The overlay service is not running. Press SETUP MYSELF in ADB lab."); return; }
+            AdbLabRunner.showKeypad("TRY KEYPAD HERE", null, null);
+            toast("Keypad is up. Back closes it.");
+        }));
+        p.add(new Panel.Row("KEYPAD CORNER").info(AdbLabRunner.cornerName() + ". MENU OR CH KEYS MOVE IT"));
+        p.add(new Panel.Row("KEYPAD RESULT").info(AdbLabRunner.keypadResult));
+        p.add(new Panel.Row("OVERLAY OVER SETTINGS").two(AdbLabRunner.overlayCheck));
+        p.add(new Panel.Row("PAIR WITH WHAT WAS READ").ok(() -> {
+            if (!m.canPair()) { toast("No port and code read yet"); return; }
+            AdbLabRunner.runPair(m.host, m.pairPort, m.code);
+            adbRefresh(p, 0, "PAIR RESULT", 900);
+        }));
+        p.add(new Panel.Row("PAIR RESULT").two(AdbLabRunner.pairResult));
+        p.add(new Panel.Row("CONNECT RESULT").two(AdbLabRunner.connectResult));
+        p.add(new Panel.Row("SHELL TEST").ok(() -> { AdbLabRunner.runShell("id"); adbRefresh(p, 3, "SHELL RESULT", 900); }));
+        p.add(new Panel.Row("ABOUT THE LAB").two("START PAIRING AT THE TOP RUNS THE STEPS IN ORDER. EVERY STEP THAT NEEDS AN ADB CLIENT SAYS NEEDS ADB CLIENT UNTIL ONE IS PLUGGED IN. NOTHING IS FAKED. THE LOG KEEPS THE LAST 80 LINES IN MEMORY ONLY. IT SHOWS WHAT THE SERVICE SAW AND COULD NOT READ."));
+
+        p.tab("LOG");
+        p.add(new Panel.Row("REFRESH LOG").ok(() -> openAdbLab(1, "REFRESH LOG")));
+        p.add(new Panel.Row("CLEAR LOG").ok(() -> { AdbLabRunner.log.clear(); openAdbLab(1, "CLEAR LOG"); }));
+        java.util.ArrayList<String> lines = AdbLabRunner.log.newestFirst();
+        if (lines.isEmpty()) p.add(new Panel.Row("LOG IS EMPTY").two("TURN AUTO READ OR THE KEYPAD ON, OR PRESS OPEN WIRELESS DEBUGGING. EVERY STEP IS WRITTEN HERE."));
+        int li = 1;
+        for (String line : lines) { String name = "LOG " + (li++); p.add(new Panel.Row(name).two(line)); }
+
+        p.tab("GUIDE");
+        String ip = NoteNet.address(this);
+        p.add(new Panel.Row("TV ADDRESS").info(ip.isEmpty() ? "NOT KNOWN" : ip));
+        int si = 0;
+        for (String step : AdbGuide.steps(ip, AdbLabRunner.seen.pairPort, AdbLabRunner.seen.connectPort)) { String name = "GUIDE " + (++si); p.add(new Panel.Row(name).two(step)); }
+        p.add(new Panel.Row("ABOUT THE PORTS").two(AdbGuide.PORT_NOTE));
+
+        // 2.30 SHELL: one command box with a few preset reads, and the result under it. The commands pass AdbShellGuard.
+        p.tab("SHELL");
+        p.add(new Panel.Row("ADB STATE").info(AdbSetupRunner.connection(bridge)));
+        final Panel.Row cmdRow = p.add(new Panel.Row("SHELL COMMAND").values(shellPick, AdbShellPresets.NAMES));
+        cmdRow.change(() -> { shellPick = cmdRow.sel; adbRefresh(p, 3, "SHELL COMMAND", 50); });
+        p.add(new Panel.Row("COMMAND LINE").two(AdbShellPresets.command(shellPick)));
+        p.add(new Panel.Row("RUN SHELL COMMAND").ok(() -> { AdbLabRunner.runShell(AdbShellPresets.command(shellPick)); adbRefresh(p, 3, "SHELL RESULT", 900); }));
+        p.add(new Panel.Row("SHELL RESULT").two(AdbLabRunner.shellResult));
+        p.add(new Panel.Row("DISCONNECT").ok(() -> { toast(AdbBridges.disconnect().line()); adbRefresh(p, 3, "ADB STATE", 100); }));
+        p.add(new Panel.Row("FORGET ADB KEY").danger().confirm("PRESS OK AGAIN TO DELETE VISOR'S ADB KEY").ok(() -> { toast(AdbSetupRunner.takeBack(this)); openAdbLab(3, "ADB STATE"); }));
+
+        p.selectLabel(tab, row);
+        // 2.28: while START PAIRING runs, redraw the TEST tab when a step changes, keeping the focused row
+        AdbPairRunner.onChange = () -> h.postDelayed(() -> {
+            if (destroyed || panel != p || p.closing || p.tab != 0) return;
+            String keep = null;
+            try { keep = p.rows().get(p.focus).label; } catch (Throwable ignored) {}
+            openAdbLab(0, keep);   // 2.37: no kept row means the strip
+        }, 100);
+        openPanel(p);
+    }
+
     static final String[] PS_FILTERS = {"ALL", "GAMES", "CHANGED"};
 
     private static final class PsApp {
@@ -5036,7 +7848,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
     /** Setup, PAD, PS BUTTON APPS: every launchable app with its switch, filter ALL, GAMES or CHANGED. */
     private void openPsApps(final int filter) {
         final Panel p = new Panel(this, "psapps", "PS button apps");
-        p.onBack = () -> openSettings(T_PAD, "PS BUTTON APPS");
+        p.onBack = () -> openSetup(SetupMap.APPS_ADV, "PS BUTTON APPS");
         if (psApps != null) fillPsApps(p, filter);
         else p.add(new Panel.Row("SCANNING INSTALLED APPS").info("PLEASE WAIT"));
         openPanel(p);
@@ -5170,6 +7982,11 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
             key = RemapKey.pack(code, 0, 0, 0);
         }
         if (!RemapKey.valid(key)) return 0;
+        RemapTable.Rule yr = g.table.get(key);
+        if (RemoteUi.enabled && RemoteCcKey.ruleYields(RemoteUi.menuKey, RemoteUi.learned, key, yr)) {
+            InputWatch.trace(e, "WINDOW", "REMAP RULE (SHORT: OPEN VISOR PS MENU) GIVES WAY TO REMOTE MENU KEY");
+            return 0;
+        }
         long now = SystemClock.uptimeMillis();
         int r = g.onKey(key, act == KeyEvent.ACTION_DOWN, e.getRepeatCount(), now, getPackageName());
         armRemapTimer(now);
@@ -5257,19 +8074,19 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
                     break;
                 case RemapAction.DECK_PS:
                     if (test != null) removeTest();
-                    if (quick != null) closeQuick(true); else openQuick();
+                    toggleQuick(0);
                     break;
                 case RemapAction.DECK_SETUP:
                     if (test != null) removeTest();
                     if (quick != null) closeQuick(false);
-                    openSettings(T_LOOK, null);
+                    openSettings(T_CONTROLS, null);
                     break;
                 case RemapAction.APP:
                     ok = RemapRunner.launch(this, arg);
                     break;
                 case RemapAction.RECENTS: case RemapAction.QUICK: case RemapAction.POWER_MENU: case RemapAction.SCREENSHOT: {
                     PsService s = PsService.live;
-                    if (s == null) { fx(SoundMap.ERROR); toast("Needs the overlay service. See PAD, SHOW ENABLE COMMANDS."); return; }
+                    if (s == null) { fx(SoundMap.ERROR); toast("Needs the overlay service. See Setup → CONTROLS → ADVANCED."); return; }
                     ok = s.runGlobal(a);
                     break;
                 }
@@ -5291,6 +8108,9 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
                     PerfRunner.toggle(prefs);
                     toast(PerfRunner.mode(prefs) == PerfMode.OFF ? "Performance mode off" : "Performance mode on");
                     break;
+                case RemapAction.BRIGHT_UP: DimHub.get(this).step(1); break;
+                case RemapAction.BRIGHT_DOWN: DimHub.get(this).step(-1); break;
+                case RemapAction.NIGHT_TOGGLE: DimHub.get(this).toggleNight(true); break;
                 case RemapAction.PLAY_PAUSE: case RemapAction.NEXT: case RemapAction.PREV: case RemapAction.STOP:
                     ok = RemapRunner.media(this, a);
                     break;
@@ -5328,28 +8148,6 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         RemapTable.Rule r = t.get(key);
         p.add(new Panel.Row(remapRowLabel(key, r)).info(r == null ? "DEFAULT" : r.summary(this::appLabel)).sub().id(RemapKey.helpId(key))
                 .ok(() -> openRemapKey(key)));
-    }
-
-    private void addRemapRows(final Panel p) {
-        RemapTable t = RemapPrefs.table(prefs);
-        for (int code : RemapKey.STANDARD_FIRST) addRemapRow(p, RemapKey.pack(code, 0, 0, 0), t);
-        p.add(new Panel.Row("LEARN A BUTTON").sub().ok(this::showRemapLearn));
-        p.add(new Panel.Row("COMBOS").info(comboSummary()).sub().ok(() -> openCombos(null)));
-        for (int i = 0; i < t.size(); i++) {
-            long k = t.keyAt(i);
-            if (RemapKey.cls(k) != RemapKey.STANDARD || firstFive(k)) continue;
-            addRemapRow(p, k, t);
-        }
-        p.add(new Panel.Row("REMAP OUTSIDE VISOR").info(psStatus() == PsSetup.ON ? "ON" : "OFF, NEEDS THE OVERLAY SERVICE"));
-        final Panel.Row rg = p.add(new Panel.Row("REMAP IN GAMES").values(prefs.getBoolean(RemapTable.KEY_GAMES, false) ? 1 : 0, "OFF", "ON"));
-        rg.change(() -> prefs.edit().putBoolean(RemapTable.KEY_GAMES, rg.sel == 1).apply());
-        p.add(new Panel.Row("RESET ALL REMAPS").danger().confirm("PRESS OK AGAIN TO RESET ALL REMAPS").ok(() -> {
-            int n = RemapPrefs.resetAll(prefs);
-            reloadRemap();
-            toast(n == 0 ? "Nothing was remapped. Advanced switches are off." : "All button remaps reset (" + n + ")");
-            openSettings(T_REMAP, "RESET ALL REMAPS");
-        }));
-        p.add(new Panel.Row("ADVANCED REMAP").sub().ok(() -> showRemapWarning(false)));
     }
 
     private RemapTable.Rule remapRule(long key) {
@@ -5400,7 +8198,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         final Panel p = new Panel(this, "remapkey", remapRowLabel(key, r));
         final boolean adv = RemapKey.cls(key) != RemapKey.STANDARD;
         p.onBack = () -> {
-            if (adv) openRemapAdvanced(remapRowLabel(key, r)); else openSettings(T_REMAP, remapRowLabel(key, r));
+            if (adv) openRemapAdvanced(remapRowLabel(key, r)); else openSetup(SetupMap.CONTROLS_ADV, remapRowLabel(key, r));
         };
         p.add(new Panel.Row("SHORT PRESS").info(actionText(r.shortA, r.shortArg, false, r)).sub().ok(() -> openRemapActions(key, false)));
         p.add(new Panel.Row("LONG PRESS").info(actionText(r.longA, r.longArg, true, r)).sub().ok(() -> openRemapActions(key, true)));
@@ -5493,7 +8291,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
     private void showRemapLearn() {
         final boolean adv = prefs.getBoolean(RemapTable.KEY_ADV, false);
         showTest(new RemapLearnView(this, this, reduce, adv, (key, label) -> assignLearned(key, label)), "LEARN A BUTTON");
-        testBack = () -> openSettings(T_REMAP, "LEARN A BUTTON");
+        testBack = () -> openSettings(T_CONTROLS, "LEARN A BUTTON");
     }
 
     /** ASSIGN AN ACTION on the learn screen: remember the button (with its name) and open its page. */
@@ -5522,7 +8320,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
             "",
             "HOW TO GET OUT",
             "HOLD BACK FOR 6 SECONDS, ANYWHERE. THAT CLEARS THE D-PAD, OK AND BACK REMAPS.",
-            "IN SETUP, REMAP, RESET ALL REMAPS CLEARS EVERYTHING.",
+            "IN SETUP → CONTROLS → ADVANCED → RESET ALL REMAPS CLEARS EVERYTHING.",
             "FROM A PHONE: adb shell am start -n com.nokoding.deck/.HomeActivity --es deck_cmd reset_remap"};
 
     private static final String[] NAV_WARNING = {
@@ -5549,27 +8347,20 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
             if (test != null) test.exit(null);
         });
         showTest(v, back);
-        testBack = () -> { if (strong) openRemapAdvanced(back); else openSettings(T_REMAP, "ADVANCED REMAP"); };
+        testBack = () -> { if (strong) openRemapAdvanced(back); else openSetup(SetupMap.CONTROLS_ADV, "ADVANCED REMAP"); };
     }
 
     private static final String[] HOME_WARNING = {
             "THIS LETS THE HOME BUTTON RUN AN ACTION INSTEAD OF GOING HOME. IT IS EXPERIMENTAL.",
             "",
             "IT ONLY WORKS WHILE VISOR'S OVERLAY SERVICE IS ON, AND ONLY IF THIS BOX LETS THE SERVICE SEE HOME.",
-            "NOBODY HAS TESTED THAT YET, SO CHECK WITH HOME KEY CHECK FIRST. A WRONG REMAP CAN LEAVE YOU",
+            "NOBODY HAS TESTED THAT YET, SO CHECK WITH INPUT LAB FIRST. A WRONG REMAP CAN LEAVE YOU",
             "WITHOUT A WORKING HOME BUTTON.",
             "",
             "HOW TO GET OUT",
             "PRESS HOME FIVE TIMES QUICKLY. THE LAST PRESS GOES HOME AND THE HOME REMAP SWITCHES OFF.",
             "OR HOLD BACK FOR 6 SECONDS, OR USE RESET ALL REMAPS.",
             "FROM A PHONE: adb shell am start -n com.nokoding.deck/.HomeActivity --es deck_cmd reset_remap"};
-
-    private String homeSeenText() {
-        int n = prefs.getInt(PsService.PREF_HOME_N, 0);
-        if (n <= 0) return "NOT SEEN YET. TURN ON THE OVERLAY SERVICE, PRESS HOME ON THE REMOTE, THEN OPEN THIS SCREEN AGAIN. IF IT STAYS EMPTY THE BOX KEEPS HOME FROM THE SERVICE AND HOME CANNOT BE REMAPPED.";
-        long ago = Math.max(0, (System.currentTimeMillis() - prefs.getLong(PsService.PREF_HOME_AT, 0)) / 1000);
-        return "THE SERVICE SAW HOME " + n + " TIMES, THE LAST ONE " + (ago < 120 ? ago + " SECONDS" : (ago / 60) + " MINUTES") + " AGO. REMAPPING IT CAN WORK.";
-    }
 
     private void showHomeWarning() {
         RemapWarnView v = new RemapWarnView(this, this, reduce, "REMAP HOME: LAST WARNING", HOME_WARNING, 5000, () -> {
@@ -5591,11 +8382,11 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         saveRemap(kb, b.fix(kb));
     }
 
-    /** Setup, REMAP, ADVANCED REMAP: the switches, two swap presets and every system button. */
+    /** Setup, CONTROLS, ADVANCED, ADVANCED REMAP: the switches, two swap presets and every system button. */
     private void openRemapAdvanced(String row) {
         final Panel p = new Panel(this, "remapadv", "Advanced remap");
-        p.onBack = () -> openSettings(T_REMAP, "ADVANCED REMAP");
-        p.add(new Panel.Row("IF NAVIGATION BREAKS").two("HOLD BACK FOR 6 SECONDS. OR SETUP, REMAP, RESET ALL REMAPS. OR ON A PHONE: DECK_CMD RESET_REMAP."));
+        p.onBack = () -> openSetup(SetupMap.CONTROLS_ADV, "ADVANCED REMAP");
+        p.add(new Panel.Row("IF NAVIGATION BREAKS").two("HOLD BACK FOR 6 SECONDS. OR SETUP → CONTROLS → ADVANCED → RESET ALL REMAPS. OR ON A PHONE: DECK_CMD RESET_REMAP."));
         final Panel.Row nav = p.add(new Panel.Row("SYSTEM WIDE NAVIGATION REMAP").values(prefs.getBoolean(RemapTable.KEY_NAV, false) ? 1 : 0, "OFF", "ON"));
         nav.change(() -> {
             if (nav.sel == 1) {
@@ -5607,13 +8398,12 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
                 reloadRemap();
             }
         });
-        p.add(new Panel.Row("HOME KEY CHECK").two(homeSeenText()));
         final Panel.Row hm = p.add(new Panel.Row("REMAP HOME").values(prefs.getBoolean(RemapTable.KEY_HOME, false) ? 1 : 0, "OFF", "ON"));
         hm.change(() -> {
             if (hm.sel == 1) {
                 hm.sel = 0;
                 p.invalidate();
-                if (prefs.getInt(PsService.PREF_HOME_N, 0) <= 0) { toast("The service has not seen Home yet. See HOME KEY CHECK."); return; }
+                if (prefs.getInt(PsService.PREF_HOME_N, 0) <= 0) { toast("The service has not seen Home yet. Open INPUT LAB to check."); return; }
                 showHomeWarning();
             } else {
                 SharedPreferences.Editor ed = prefs.edit();
@@ -5642,7 +8432,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
             ed.apply();
             reloadRemap();
             toast("Advanced remap is off and its buttons are back to default");
-            openSettings(T_REMAP, "ADVANCED REMAP");
+            openSetup(SetupMap.CONTROLS_ADV, "ADVANCED REMAP");
         }));
         p.selectLabel(0, row);
         openPanel(p);
@@ -5698,7 +8488,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         stats.themeChanged();
         focusLabel.themeChanged(); status.themeChanged(); clock.themeChanged(); date.themeChanged();
         title.themeChanged(); sub.themeChanged(); empty.themeChanged();
-        netBtn.themeChanged(); sysBtn.themeChanged();
+        netBtn.themeChanged(); sysBtn.themeChanged(); notesBtn.themeChanged();
         for (Chip c : dock) c.themeChanged();
         for (TileView t : slots) t.themeChanged();
         for (TileView t : gridTiles) t.themeChanged();
@@ -5713,6 +8503,11 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         CursorIcon.invalidate();
         applyCursorIcon();
         applyLight();
+    }
+
+    /** 2.50: a pack landed from the phone. */
+    void linkToast(String s) {
+        if (!destroyed) toast(s);
     }
 
     /** 2.3: Deck's own HUD toast, animated like the menus. A system toast while Deck is not in front. */
@@ -5777,6 +8572,7 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
     private final Runnable statusTick = new Runnable() {
         @Override public void run() {
             updateStatus();
+            updateNoteBadge();
             if (playerLedMode == PlayerLeds.BATTERY) updatePlayerLeds();
             h.postDelayed(this, 15000);
         }
@@ -5810,61 +8606,35 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
 
     // ------------------------------------------------------------------ crash guard and safe mode
 
-    private static void installCrashGuard(final SharedPreferences p) {
+    private static long homeMadeAt;
+
+    private void installCrashGuard(final SharedPreferences p) {
+        homeMadeAt = SystemClock.elapsedRealtime();
         if (guardInstalled) return;
         guardInstalled = true;
+        final long code = UpdateService.get(this).installedCode();
         final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
             try {
-                long now = System.currentTimeMillis();
-                int n = p.getInt("crashN", 0);
-                if (now - p.getLong("crashT", 0) > 120000) n = 0;
-                p.edit().putInt("crashN", n + 1).putLong("crashT", now).commit();
+                int n = CrashGuard.current(p.getInt("crashN", 0), p.getLong("crashCode", 0), code);
+                p.edit().putInt("crashN", CrashGuard.afterCrash(n, SystemClock.elapsedRealtime() - homeMadeAt)).putLong("crashCode", code).commit();
             } catch (Throwable ignored) {}
             if (prev != null) prev.uncaughtException(t, e);
             else { Process.killProcess(Process.myPid()); System.exit(10); }
         });
     }
 
+    /** 2.40: two crashes at start in a row. */
     private boolean shouldSafeMode() {
-        int n = prefs.getInt("crashN", 0);
-        long t = prefs.getLong("crashT", 0);
-        return n >= 3 && System.currentTimeMillis() - t < 120000;
+        return CrashGuard.safe(CrashGuard.current(prefs.getInt("crashN", 0), prefs.getLong("crashCode", 0), UpdateService.get(this).installedCode()));
     }
+
+    private SafeMenu safeMenu;
 
     private void showSafeMode() {
         safeMode = true;
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setGravity(Gravity.CENTER);
-        box.setBackgroundColor(0xFF07040D);
-        int pad = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 48, getResources().getDisplayMetrics());
-        box.setPadding(pad, pad, pad, pad);
-        TextView tv = new TextView(this);
-        tv.setText(R.string.safe_title);
-        tv.setTextColor(Color.WHITE);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
-        tv.setGravity(Gravity.CENTER);
-        box.addView(tv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        Button firstBtn;
-        if (stockHomeEnabled()) {
-            firstBtn = safeButton(box, getString(R.string.safe_stock), v -> startFirst(stockHomeIntent(), new Intent(Settings.ACTION_SETTINGS)));
-            safeButton(box, getString(R.string.safe_retry), v -> restartDeck(false));
-        } else {
-            TextView hint = new TextView(this);
-            hint.setText(R.string.safe_hint);
-            hint.setTextColor(0xFFA99DC6);
-            hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-            hint.setGravity(Gravity.CENTER);
-            LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            hp.topMargin = pad / 3;
-            box.addView(hint, hp);
-            firstBtn = safeButton(box, getString(R.string.safe_settings), v -> startFirst(new Intent(Settings.ACTION_SETTINGS)));
-            safeButton(box, getString(R.string.safe_restart), v -> restartDeck(false));
-        }
-        safeButton(box, getString(R.string.safe_reset), v -> restartDeck(true));
-        setContentView(box);
-        firstBtn.requestFocus();
+        safeMenu = new SafeMenu(this, () -> restartDeck(true));
+        safeMenu.main();
     }
 
     private void restartDeck(boolean reset) {
@@ -5873,18 +8643,4 @@ public final class HomeActivity extends Activity implements Engine.Host, IconCac
         recreate();
     }
 
-    private Button safeButton(LinearLayout box, String label, View.OnClickListener l) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        b.setAllCaps(false);
-        b.setFocusable(true);
-        b.setOnClickListener(l);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 360, getResources().getDisplayMetrics()),
-                ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 12, getResources().getDisplayMetrics());
-        box.addView(b, lp);
-        return b;
-    }
 }

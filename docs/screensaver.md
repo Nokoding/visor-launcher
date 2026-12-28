@@ -2,11 +2,75 @@
 
 New in 2.7. Visor has its own screensaver. Android calls it a "dream", so the code calls it DeckDream, but it is the same thing as the screensaver in your TV's settings. It shows a big clock and the date in the HUD style, with your wallpaper (or the built-in skyline) panning slowly behind it, heavily dimmed. The clock block moves to a new place every minute so no part of the screen holds a bright shape for hours.
 
-![The screensaver clock. A rendered preview, not a photo.](images/screensaver.webp)
+![The screensaver clock. A drawing of the screen, not a photo.](images/tv-screensaver.webp)
+
+## The music screen
+Full build only. It needs Visor's notification access, which is how Android lets an app see what is playing. A `VISOR_NET=0` build has no rows for it and its screensaver is as before.
+
+When the screensaver starts while music plays, or was paused less than 5 minutes ago, it shows the song in place of the clock: cover, title, artist, album, a progress line, bars and a small clock. Music that starts while the screensaver is up fades in. Five minutes after it stops the clock comes back. A note scene, an AirPlay code card and a cast picture come first.
+
+Both pictures are computer renders of Visor's drawing code with made up covers and songs. They are not TV screenshots, and the fonts, blur and colours may look a little different on the box.
+
+What counts as music: a known music app, an app Android files under audio, or a playback marked as music, and AirPlay sound. Known video apps never count. With two playing, the one that started last is shown.
+
+### Over other apps
+
+A music app can keep the TV awake, so Android never starts a screensaver. MUSIC SCREEN AFTER covers that: with music playing and no key for that long, Visor opens the same screen over the app. It needs the PS menu service. Without the service it only opens over Visor's own home screen.
+
+It does not open over a video, a game, a menu, a prompt, a note scene, a code card or a cast picture, and it goes away if one of those comes. Leaving it returns to the same app with the music still playing. Visor knows a video by the app's name, its category or what its player says. An app that Visor does not know and that says nothing about its video could be covered if music plays at the same time.
+
+### Keys
+
+| Key | What it does |
+|---|---|
+| OK, A, play/pause | Play or pause |
+| Left, Right | Previous or next song |
+| Up, Down | Volume |
+| Back and any other key | Leaves |
+| Home, PS button, menu key | Leaves and does its usual job |
+
+A key shows a hint line for 3 seconds. AirPlay sound is played and skipped on the sender, not on the TV. From the Android 14 source: an interactive screensaver gets the arrows and OK, and Back would wake it, so Visor reads keys before Android's own handling. Home and power never reach a screensaver. Media and volume keys may be taken by the system first. Which keys your remote really delivers has not been tried.
+
+### Music settings
+
+SCREENSAVER has MUSIC SCREEN (ON by default), PHONE MUSIC (ON by default, 2.54) and ADVANCED:
+
+| Row | What it does |
+|---|---|
+| MUSIC SCREEN STYLE | NEON (default) or GLASS, a calmer frosted card |
+| MUSIC SCREEN AFTER | OFF, 1, 2 (default), 5 or 10 minutes without a key |
+| MUSIC BARS | REAL (default), CALM or OFF |
+| MUSIC BARS ACCESS | Shown until Visor has the microphone permission |
+| PREVIEW MUSIC SCREEN | Shows it now, with a made up song when nothing plays |
+| MUSIC SOURCE | What Visor hears right now, or that the listener is off |
+
+SCREENSAVER DIM sets how dark the background is. Reduce effects stops the drift and the glitch, uses plain fades and keeps CALM bars still. The whole layout moves a little every minute against burn in.
+
+### About the bars
+
+REAL bars read the level of everything the TV plays, with Android's Visualizer. Android 14 asks for two permissions for that: RECORD_AUDIO, which you grant, and MODIFY_AUDIO_SETTINGS, which comes with the install. Nothing is recorded, saved or sent. Grant the first from the MUSIC BARS ACCESS row or with:
+
+```
+adb shell pm grant com.nokoding.deck android.permission.RECORD_AUDIO
+```
+
+If Android refuses, or gives only silence for 2 seconds while music plays, the bars are CALM (a made up motion) and the MUSIC BARS row says why. REAL bars have not been tried on any Android 14 device. It is not known whether your box allows them over another app or in the screensaver, or whether Spotify's sound shows up in them at all.
+
+### Music on the phone
+With Visor Link 1.7 and PHONE MUSIC on in the phone app, the same screen shows what plays on the phone, under the phone's name. The styles and MUSIC SCREEN AFTER work as for music on the TV. PHONE MUSIC in SCREENSAVER (ON by default) is the TV's switch for it, and MUSIC SCREEN off turns it off too. Not tried on a TV or a phone.
+
+- Which shows: music from an app on the TV, then AirPlay, then the phone. Anything cast to the TV keeps the phone off the screen. Of two phones, the one that started last.
+- The bars are CALM. The sound is not on the TV.
+- OK, Left and Right go to the phone. Rewind and fast forward seek ten seconds. Up, Down and the remote's volume keys change the phone's volume, not the TV's. Mute stays the TV's.
+- The screen over another app does not keep the TV awake for phone music, so the TV's own screensaver and sleep go on as usual.
+- MUSIC SCREEN AFTER can open over a video that says nothing about itself while the phone plays. Visor only knows a video by the app's name, its category or what its player says.
+- Whether the volume keys of your remote reach Visor at all is not known. Many remotes send volume to the TV set itself. Up and Down do the same.
+
+How it travels is in [visor-link.md](visor-link.md).
 
 ## Try it first
 
-Setup, LOOK, SCREENSAVER, PREVIEW SCREENSAVER starts it right now inside Visor. Any key, any pointer move, a touch or a gamepad push ends it and puts you back in Setup. From your phone:
+Setup, SYSTEM, LOOK, SCREENSAVER, PREVIEW SCREENSAVER starts it right now inside Visor. Any key, any pointer move, a touch or a gamepad push ends it and puts you back in Setup. From your phone:
 
 ```
 adb shell am start -n com.nokoding.deck/.HomeActivity --es deck_cmd preview_screensaver
@@ -44,7 +108,7 @@ By hand, to take Visor's choice away again (Android then uses its own default sc
 adb shell settings delete secure screensaver_components
 ```
 
-Setup, LOOK, SCREENSAVER, SET AS SYSTEM SCREENSAVER shows the same commands on the TV, and SCREENSAVER STATUS reads the settings back and says whether Visor's dream is the current one.
+Setup, SYSTEM, LOOK, SCREENSAVER, SET AS SYSTEM SCREENSAVER shows the same commands on the TV, and SCREENSAVER STATUS reads the settings back and says whether Visor's dream is the current one.
 
 ## What each setting does, from the Android 14 sources
 
@@ -63,7 +127,7 @@ The speed-up in [guide-termux.md](guide-termux.md) turned off Google TV's own sc
 
 Plain Android TV has a screensaver page in Settings where you pick a screensaver and the start time. Google TV, since about 2023, mostly does not. The Aerial Views project says nearly all current Google TV devices have no screen for choosing a third party screensaver, and its guide uses the same adb setting as above. So on a Google TV box the adb route is the normal way, not a workaround.
 
-Setup, LOOK, SCREENSAVER, OPEN ANDROID SCREENSAVER SETTINGS tries two things in order: Android's own DREAM_SETTINGS screen, and the AOSP TV settings screensaver page (com.android.tv.settings, DaydreamActivity, which is exported in the AOSP manifest). It does not check first whether either exists, because checking would need a new line in Visor's manifest. If neither opens, the row greys out and says NOT ON THIS TV. Use the adb commands then.
+Setup, SYSTEM, LOOK, SCREENSAVER, OPEN ANDROID SCREENSAVER SETTINGS tries two things in order: Android's own DREAM_SETTINGS screen, and the AOSP TV settings screensaver page (com.android.tv.settings, DaydreamActivity, which is exported in the AOSP manifest). It does not check first whether either exists, because checking would need a new line in Visor's manifest. If neither opens, the row greys out and says NOT ON THIS TV. Use the adb commands then.
 
 To go back to Google's screensaver, turn its app on again and point the setting at it:
 
@@ -91,7 +155,7 @@ Whether a given third party dream works on a box with Google TV's screensaver ap
 
 ## The settings
 
-All in Setup, LOOK, SCREENSAVER.
+All in Setup, SYSTEM, LOOK, SCREENSAVER.
 
 | Row | What it does |
 |---|---|
@@ -99,10 +163,13 @@ All in Setup, LOOK, SCREENSAVER.
 | SCREENSAVER DIM | 30 to 95 percent, default 75. Higher is darker |
 | SCREENSAVER MOTION | ON: the background pans slowly and the clock glides to its next place over 10 seconds. OFF: the picture is still and the clock jumps at each minute |
 | SCREENSAVER STATS | OFF by default. ON adds a line with the network link and memory use under the clock, refreshed every 5 seconds |
+| SCREENSAVER EXIT | CROSS FADE (default): the screensaver melts into the screen that appears. VIA BLACK: the 2.32 exit, it fades to black first. CUT: it jumps. Reduce effects always cuts |
 | PREVIEW SCREENSAVER | Starts it now inside Visor |
 | SCREENSAVER STATUS | Reads the Android settings and says what the TV will use. OK reads them again |
 | OPEN ANDROID SCREENSAVER SETTINGS | Tries the TV's own screensaver page |
 | SET AS SYSTEM SCREENSAVER | Shows the adb commands |
+| MUSIC SCREEN, ADVANCED | The music screen, see above |
+| PHONE MUSIC | ON by default. Music from a paired phone with Visor Link 1.7, see above |
 
 The clock follows CLOCK (12 or 24 hour), CLOCK SECONDS and SECOND CLOCK ZONE from the LOOK tab. The wallpaper behind it is the one chosen in WALLPAPER, with that wallpaper's tint and animation options. The screensaver uses its own dim, not the wallpaper's DIM option. Reduce effects turns off the pan and the glide (the clock jumps) and shows an animated wallpaper as its first frame.
 
@@ -113,6 +180,43 @@ Any key, any touch, any pointer movement and any gamepad button, trigger, D-pad 
 The Android base class cannot do this on its own. A non interactive DreamService wakes on every generic motion event (DreamService.dispatchGenericMotionEvent), and a resting stick sends those all the time. So DeckDream is interactive and applies Visor's own rules (DreamRules), and handles Back and every other key itself.
 
 It also finishes by itself if another app comes to the front. Android 14 does that itself: DreamManagerService stops a dream when an activity other than a home, dream or assistant one launches. As a second layer, if the dream's window stays hidden for 1.5 seconds Visor wakes it too. The second layer is there for other Android versions and has not been tried.
+
+## Leaving the screensaver
+Since 2.33 this is the VIA BLACK value of SCREENSAVER EXIT, and the fallback of the cross fade (next section). The default is the cross fade.
+
+Before 2.32 the first key called `wakeUp()` and the picture cut to the home screen. Now the first key starts an exit. The screensaver fades its own content to black in the chosen TRANSITION style (FADE 350 ms by default, CRT 450, TILES 500, GLITCH 400, MATRIX 700, and TRANSITION OUT applies as it does for sleep). When it is dark, Visor calls `wakeUp()`. Visor's home then fades in from black over 300 ms. A second fresh key press during the exit finishes it at once, and a timer ends it by time so it can never hang on a missing frame. Reduce effects skips all of it. The key that wakes it is still consumed, and the first 600 ms still wake nothing.
+
+The screensaver also fades in from black over 700 ms when it starts. The preview inside Visor uses the same exit and the same fade in. If the system shows another app after the screensaver, only the screensaver's own fade out happens. The order in code and the hypotheses about the Android 14 dream window are in [transitions.md](transitions.md).
+
+## Leaving the screensaver, the cross fade
+Android owns the screensaver window and Visor's home is stopped behind it, so Visor cannot fade the real window. It hands over a picture instead.
+
+How it works now (SCREENSAVER EXIT: CROSS FADE, the default):
+
+1. The first wake event. The dream draws its own views (wallpaper, clock block, cards, dim) to ONE bitmap at the window size, 1920 by 1080 ARGB_8888 is 8.3 MB. If memory runs out it tries half size (2.1 MB). The bitmap is published in a static slot (`DreamShot`, a `HandoffSlot`). The dream's own alpha is applied, so a wake in the first 700 ms matches what was on screen.
+2. The dream calls `wakeUp()` in the same call. No black phase, no wait, no timer before the wake.
+3. Visor's home comes back (`onStart`, or `onResume` if it was only paused). It claims the picture once, inside 4 seconds, and puts it in a full screen view (`ShotView`) above all its content, on the first frame. Visor draws its own screen under it.
+4. When Visor has drawn a frame, has the window focus and its wallpaper is ready, the picture leaves over about 350 ms (FADE). If these are not all there after 700 ms, it leaves anyway. After 2.5 seconds it is gone whatever happens.
+5. The picture leaves in the TRANSITION style (TRANSITION OUT applies as it does for sleep). The other four styles (CRT, TILES, GLITCH, MATRIX) work the same way: the picture is the outgoing image and the surround is clear, so Visor shows through. This costs nothing extra, because the drawing code already did it for Back out of the wake scene (the LEAVE kind). FADE 350 ms, CRT 450, TILES 500, GLITCH 400, MATRIX 700.
+6. The view is removed and the bitmap recycled the moment the fade ends. A fresh key press finishes it at once. Reduce effects never starts it (the screensaver cuts, as before).
+
+The preview inside Visor uses the same path, so the return to Setup is a cross fade from the preview's last picture.
+
+Fallbacks, in order:
+
+- No picture could be made (out of memory at both sizes, or a drawing error): the dream uses the 2.32 exit (fade to black, `wakeUp()`, Visor fades in from black). LINK LOG says `EXIT CROSS FADE PICTURE FAILED, USING VIA BLACK`.
+- A picture nobody claims (another app came to the front): a timer frees it 4.5 seconds after it was published. Visor cannot animate another app's window. What is gone is the dip to black: before the other app appears the screensaver stays as it is, and then the system shows the app. With CROSS FADE the screensaver itself is not faded.
+- SCREENSAVER EXIT set to VIA BLACK or CUT: the 2.32 exit, or a plain `wakeUp()`.
+
+LINK LOG lines: `SCREENSAVER EXIT CROSS FADE FADE 1920X1080 TOOK 23 MS` (the style, the picture size and how long drawing it blocked the key press), and in Visor `HOME PICTURE COVERS VISOR FADE 350 MS` and `HOME PICTURE STARTED READY AFTER 180 MS` (or `FALLBACK`). Read them after one test: they say whether the picture was made, how long it took, and what started the fade.
+
+Unit tested: the mode and its fallback rule, the handoff slot, the sizes and times, the overlay run with a fake clock (the wait, the focus, the wallpaper, the 700 ms fallback, the 2.5 s end, a key, Reduce effects), and source guards for the order (picture, publish, wake) and the cleanup. Not run on a TV, so these are hypotheses: that drawing the tree to a bitmap with a software canvas takes only a few frames of time on the box and looks like the dream window, that `onStart` and the window focus of Visor arrive soon after `wakeUp()`, that the system shows no frame of its own (a task snapshot of Visor) before Visor's first frame with the overlay, and that the wallpaper pack is decoded soon enough. A video wallpaper is not in the screensaver, so there is no video to miss in the picture.
+
+## Notifications in the screensaver (2.23, handoff in 2.32)
+
+A note that arrives while the screensaver shows switches it to the NOTE SCENE: the filled clock on the left, the cards on the right, over the screensaver's own picture. The TV is not woken because it is already on. Since 2.32 the switch is a transition. The scene comes in in the TRANSITION style while the screensaver's own clock fades out, so there is one clock on screen. When the cards are done the scene leaves in the TRANSITION OUT style and the clock fades back. A card that is still being cleared keeps the scene up until its animation ends. The card takes its own keys first, and a key it takes does not end the screensaver. Any other key still does. With no overlay service the cards still work here, because they are drawn in the screensaver's own window. See [notifications.md](notifications.md) for the decision, the LINK LOG lines and DREAM NOTE TEST.
+
+The preview inside Visor shows the scene too since 2.32. In 2.31 the preview showed a toast over it, which could be mistaken for a missing scene.
 
 ## Memory and battery
 
@@ -126,7 +230,7 @@ Work down this list. Each step is something you can read from adb.
 2. `settings get secure screensaver_enabled` should print 1.
 3. `settings get secure screensaver_activate_on_sleep` should print 1.
 4. `settings get system screen_off_timeout` is the idle time in milliseconds. Wait that long with no button press. Playing video or an app that keeps the screen on stops the idle clock.
-5. Setup, LOOK, SCREENSAVER, PREVIEW SCREENSAVER. If the preview works and the real one never starts, the problem is on Android's side (steps 1 to 4 or a box that ignores these settings), not in Visor's screen.
+5. Setup, SYSTEM, LOOK, SCREENSAVER, PREVIEW SCREENSAVER. If the preview works and the real one never starts, the problem is on Android's side (steps 1 to 4 or a box that ignores these settings), not in Visor's screen.
 6. `adb shell dumpsys dreams` prints the dream manager's state, including the component it would start and whether dreams are enabled. Its output was not read on a real box for this release.
 
 ## What could not be checked

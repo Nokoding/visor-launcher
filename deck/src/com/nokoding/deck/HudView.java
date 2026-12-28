@@ -19,6 +19,11 @@ final class HudView extends View {
     int mode = InputMode.REMOTE, style = InputMode.STYLE_GENERIC;
     boolean rightStick = true, effects = true;
     private long flashAt = -100000;
+    /** 2.24: which remote hint set the home screen shows (RemoteUi.C_HOME, C_TOP, C_DOCK). */
+    int remoteCtx = RemoteUi.C_HOME;
+    private final RemoteBar rbar = new RemoteBar();
+    private String[] remoteHints;
+    private int hintCtx = -1, hintKey = -1;
 
     HudView(Context c) {
         super(c);
@@ -50,6 +55,13 @@ final class HudView extends View {
         brand.setColor(t.text);
         brandSub.setColor(t.a);
         rebuild();
+        invalidate();
+    }
+
+    /** 2.24: the focus moved to another part of the home screen, so the remote hints change. */
+    void setRemoteCtx(int ctx) {
+        if (ctx == remoteCtx) return;
+        remoteCtx = ctx;
         invalidate();
     }
 
@@ -133,6 +145,14 @@ final class HudView extends View {
             hx = pad(c, hx, hy, Glyphs.STICK, "SPIN");
             hx = pad(c, hx, hy, Glyphs.START, "SETUP");
             hint(c, hx, hy, style == InputMode.STYLE_SONY ? "PS" : "MODE", "QUICK MENU");
+        } else if (RemoteUi.enabled) {
+            // 2.24: key caps for the keys a remote really has, for the part of the home screen that has focus
+            if (remoteHints == null || hintCtx != remoteCtx || hintKey != RemoteUi.menuKey) {
+                remoteHints = RemoteUi.hints(remoteCtx, false, RemoteUi.menuKey);
+                hintCtx = remoteCtx;
+                hintKey = RemoteUi.menuKey;
+            }
+            rbar.draw(c, remoteHints, hx, hy, Ui.px(1630), e);
         } else {
             hx = hint(c, hx, hy, "OK", "OPEN");
             hx = hint(c, hx, hy, "HOLD OK", "OPTIONS");

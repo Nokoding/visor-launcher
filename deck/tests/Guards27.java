@@ -108,7 +108,7 @@ final class Guards27 {
         check(ok && all.options.size() == 7, "every wallpaper option row (the seven of an animated pack) has a sentence:" + miss);
         check(RowHelp.of("wpopts", "wp.custom") != null && RowHelp.of("wpopts", "PACK") != null && RowHelp.of("wpopts", "RESET OPTIONS") != null, "a pack's own option, the PACK row and RESET OPTIONS too");
         check(RowHelp.covers("saver") && RowHelp.covers("savercmds") && RowHelp.covers("wpopts"), "the three new screens show help");
-        check(RowHelp.tab("LOOK").contains("wallpaper") && RowHelp.tab("LOOK").contains("screensaver"), "the LOOK tab sentence mentions the new things");
+        check(RowHelp.of("settings", "LOOK").contains("wallpaper") && RowHelp.of("settings", "LOOK").contains("screensaver"), "the LOOK menu sentence mentions the new things");
         // the new Panel kinds are real, and the help for them is in the source
         String dir = System.getProperty("deck.src");
         if (dir == null) return;
@@ -121,15 +121,26 @@ final class Guards27 {
         }
     }
 
+    /** The manifest as the public build (VISOR_NET=0) sees it: everything between the VISOR_NET markers is gone. Same rule as tools/build.sh. */
+    static String publicManifest(String mf) {
+        return mf.replaceAll("(?s)[^\\n]*VISOR_NET:BEGIN.*?VISOR_NET:END[^\\n]*\\n", "");
+    }
+
     static void manifestGuards() {
         section("2.7 manifest and version guards");
         String dir = System.getProperty("deck.src");
         if (dir == null) return;
         try {
             File deck = new File(dir, "../../../..");
-            String mf = new String(Files.readAllBytes(new File(deck, "AndroidManifest.xml").toPath()), StandardCharsets.UTF_8);
+            String full = new String(Files.readAllBytes(new File(deck, "AndroidManifest.xml").toPath()), StandardCharsets.UTF_8);
+            String mf = publicManifest(full);
             String build = new String(Files.readAllBytes(new File(deck, "tools/build.sh").toPath()), StandardCharsets.UTF_8);
-            check(!mf.contains("android.permission.INTERNET"), "no INTERNET permission");
+            check(!mf.contains("android.permission.INTERNET") && !mf.contains("DeckNoteService") && !mf.contains("WAKE_LOCK") && !mf.contains("TURN_SCREEN_ON"), "the public build (VISOR_NET=0) has no INTERNET permission, no wake permission and no notification service");
+            check(full.contains("<uses-permission android:name=\"android.permission.INTERNET\"") && full.contains("android.permission.WAKE_LOCK") && full.contains("android.permission.TURN_SCREEN_ON")
+                    && full.contains("android:name=\".DeckNoteService\"") && full.contains("android:permission=\"android.permission.BIND_NOTIFICATION_LISTENER_SERVICE\"")
+                    && full.contains("android.service.notification.NotificationListenerService") && full.split("VISOR_NET:BEGIN", -1).length == 3 && full.split("VISOR_NET:END", -1).length == 3,
+                    "the private build (VISOR_NET=1, the default) adds INTERNET, WAKE_LOCK, TURN_SCREEN_ON and the notification listener, all inside the two VISOR_NET blocks");
+            check(build.contains("VISOR_NET:-1") && build.contains("VISOR_NET:BEGIN") && build.contains("--manifest \"$MANIFEST\""), "build.sh has the VISOR_NET switch, on by default");
             java.util.regex.Matcher m = java.util.regex.Pattern.compile("<uses-permission android:name=\"([^\"]+)\"").matcher(mf);
             ArrayList<String> perms = new ArrayList<>();
             while (m.find()) perms.add(m.group(1));
@@ -142,7 +153,7 @@ final class Guards27 {
             check(svc.contains("android:permission=\"android.permission.BIND_DREAM_SERVICE\"") && svc.contains("android:exported=\"true\"") && svc.contains("<action android:name=\"android.service.dreams.DreamService\" />")
                     && svc.contains("android:name=\"android.service.dream\"") && svc.contains("android:resource=\"@xml/deck_dream\""), "DeckDream is guarded by BIND_DREAM_SERVICE and has the dream intent filter and metadata");
             check(new File(deck, "res/xml/deck_dream.xml").isFile(), "the dream metadata file exists");
-            check(mf.split("<activity", -1).length == 2 && !mf.contains("<receiver") && !mf.contains("<provider"), "still one activity, no receiver and no provider");
+            check(mf.split("<activity", -1).length == 4 && mf.contains("android:name=\".NightTestActivity\"") && mf.contains("android:name=\".SafeActivity\"") && !mf.contains("<receiver") && !mf.contains("<provider"), "home, the 2.40 SAFE MENU and the 2.59 night light test, no receiver and no provider");
             java.util.regex.Matcher vc = java.util.regex.Pattern.compile("android:versionCode=\"(\\d+)\"").matcher(mf), vn = java.util.regex.Pattern.compile("android:versionName=\"([^\"]+)\"").matcher(mf);
             check(vc.find() && vn.find(), "the manifest has a version");
             check(build.contains("--version-code " + vc.group(1) + " --version-name " + vn.group(1)), "build.sh and the manifest agree on the version " + vc.group(1) + " / " + vn.group(1));

@@ -8,7 +8,7 @@ Nothing changes unless you pick a wallpaper. The built-in skyline stays the defa
 
 ## Choosing one
 
-Setup > LOOK has these rows:
+Setup > SYSTEM > LOOK has WALLPAPER, and its ADVANCED screen has the other rows:
 
 | Row | What it does |
 |---|---|
@@ -101,7 +101,7 @@ adb push mypack /sdcard/Android/data/com.nokoding.deck/files/wallpapers/
 adb shell am start -n com.nokoding.deck/.HomeActivity --es deck_cmd reload_wallpapers
 ```
 
-Or open Setup > LOOK > RELOAD WALLPAPERS.
+Or open Setup > SYSTEM > LOOK > ADVANCED > RELOAD WALLPAPERS.
 
 ## How it is drawn, and the memory
 
@@ -140,17 +140,16 @@ When it plays:
 
 Honest notes: the box has 1.4 GB of RAM and a weak GPU. The hardware decoder should handle 720p H.264 without much memory, but nothing in 2.17 has run on the TV, so memory use, smoothness, how long it takes to start, and whether the dim sits correctly on top are all unknown. Try a short, small file first.
 
-## Sending wallpapers from your phone's browser (2.17)
-
+## Sending wallpapers from your phone's browser
 Install the Termux packages once: `pkg install -y python android-tools`. Then:
 
 ```
 bash deck/tools/wallpaper-web.sh 192.168.1.50:37425
 ```
 
-It prints an address such as `http://127.0.0.1:8765/?t=abc123`. Open that in your phone's browser, pick a file (`.mp4`, `.gif`, `.png`, `.jpg`, `.webp`, or a pack `.zip`) and tap SEND. The script checks the name and the size, wraps a single file into a small pack with a `wallpaper.json`, pushes it with adb into the wallpapers folder, and tells Visor to reload (`deck_cmd reload_wallpapers`). Then pick it in Setup, LOOK, WALLPAPER.
+It prints an address such as `http://127.0.0.1:8765/?t=abc123`. Open that in your phone's browser, pick a file (`.mp4`, `.gif`, `.png`, `.jpg`, `.webp`, or a pack `.zip`) and tap SEND. The script checks the name and the size, wraps a single file into a small pack with a `wallpaper.json`, pushes it with adb into the wallpapers folder, and tells Visor to reload (`deck_cmd reload_wallpapers`). Then pick it in Setup, SYSTEM, LOOK, WALLPAPER.
 
-Why the page is on the phone and not on the TV: a web page served by the TV would need the INTERNET permission in Visor, and Visor does not have that permission and keeps it that way. The page listens on 127.0.0.1 only, so nothing else on your network can reach it, and it needs the random token from the address. Only the phone browser that opened the address can send files.
+Why the page is on the phone and not on the TV: it keeps the TV from having to serve a web page. The page listens on 127.0.0.1 only, so nothing else on your network can reach it, and it needs the random token from the address. Only the phone browser that opened the address can send files.
 
 The script never uses a path from the page. It keeps only the base name, which must be letters, digits, space, dot, dash and underscore, and refuses other file types and files over the limit (the size is checked before the file is read). Other apps on the phone could still reach 127.0.0.1, which is why the token is there. It was tested with a fake adb and curl (good upload, wrong token, a path in the name, a bad type, an oversize claim), not against a real TV.
 
@@ -159,13 +158,13 @@ The script never uses a path from the page. It keeps only the base name, which m
 1. Make 1920x1080 images. For layers, make the far ones sky, the near ones buildings or trees, with transparent PNG on the near layers so you see through them.
 2. Put them in a folder with a wallpaper.json. Copy the example and change it.
 3. Zip it (files at the root) or push the folder.
-4. Setup > LOOK > RELOAD WALLPAPERS, then pick it in WALLPAPER.
+4. Setup > SYSTEM > LOOK > ADVANCED > RELOAD WALLPAPERS, then pick it in WALLPAPER.
 
 ## Troubleshooting
 
 - The pack is not in the list: RELOAD WALLPAPERS. Check the folder is under `files/wallpapers/` and the name has only letters, digits, space, dot, dash and underscore.
 - WALLPAPER STATUS says a file is missing: the name in wallpaper.json has to match the file exactly, including capitals.
 - TOO BIG FOR THIS BOX: shrink the image. 1920x1080 is plenty.
-- A GIF shows one still frame: Reduce effects may be on (Setup > MOTION), or the animation was too big to decode.
+- A GIF shows one still frame: Reduce effects may be on (Setup > SYSTEM > LOOK), or the animation was too big to decode.
 - A video shows one still frame: Reduce effects is on, or Android could not play the file. Re-encode it as H.264 at 1280x720 or less.
 - It looks too bright and the menu is hard to read: raise DIM in WALLPAPER OPTIONS.

@@ -3,4 +3,13 @@
     <!-- Deck is a sideloaded home screen, not a Play Store app. Listing every launchable
          app (Add app, Show all apps) is its core job, so the Play policy check does not apply. -->
     <issue id="QueryAllPackagesPermission" severity="ignore" />
+    <!-- 2.30: adbd's TLS certificate is self signed and adb never checks it. Wireless debugging protects the pairing with the
+         six digit code and the connection with the paired key, not with the certificate (see AdbCTls). Only that one file
+         is excused, and the client only talks to this TV's own address (AdbSelf). -->
+    <issue id="TrustAllX509TrustManager" severity="warning">
+        <ignore path="**/AdbCTls.java" />
+    </issue>
+    <issue id="CustomX509TrustManager" severity="warning">
+        <ignore path="**/AdbCTls.java" />
+    </issue>
 </lint>

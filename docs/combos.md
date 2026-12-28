@@ -1,10 +1,12 @@
 # Button combos
 
-New in 2.9. A combo runs an action when you hold one button and press another. For example L1 + R1 can open Visor's PS menu. You make them yourself in Setup, REMAP, COMBOS. They sit next to the single button remaps from [button-remap.md](button-remap.md) and use the same actions.
+New in 2.9. A combo runs an action when you hold one button and press another. For example L1 + R1 can open Visor's PS menu. You make them yourself in Setup, CONTROLS, COMBOS. They sit next to the single button remaps from [button-remap.md](button-remap.md) and use the same actions.
+
+A design mock, not a screenshot. Nothing in 2.9 has run on a TV yet.
 
 ## Making one
 
-1. Setup, REMAP, COMBOS, NEW COMBO.
+1. Setup, CONTROLS, COMBOS, NEW COMBO.
 2. Hold one button, then press another while you still hold the first. The screen shows what it saw.
 3. Pick the action. The list is the same as for a single button, without DEFAULT, DO NOTHING and the inside Visor key swaps.
 4. Open the combo again to change the action, or CLEAR THIS COMBO.
@@ -17,7 +19,7 @@ Up to 12 combos. The same pair twice is one combo.
 - Pressing the second button again while the first is still held runs it again, with a short pause so one press cannot fire twice.
 - A third button held at the same time does not break the pair.
 - In Visor, combos work as soon as they are made. In other apps they need the overlay service (the same one adb step as the PS menu, see [ps-menu.md](ps-menu.md)). In games a combo only works with REMAP IN GAMES on, like single remaps.
-- REMAPS ON in the control center (CONTROLLER) is a master switch: off turns every remap and every combo off without deleting any.
+- REMAPS ON in Setup, CONTROLS (in the control center before 2.35) is a master switch: off turns every remap and every combo off without deleting any.
 - Combos are made in Visor's own window. The screen that makes them reads the controller there.
 
 ## Which buttons
@@ -30,9 +32,9 @@ Inside Visor, X, Y, L1, R1, Start and Select have jobs of their own (the app men
 
 ## Getting rid of them
 
-CLEAR THIS COMBO removes one. RESET ALL REMAPS in Setup, REMAP, and the adb command `adb shell am start -n com.nokoding.deck/.HomeActivity --es deck_cmd reset_remap`, remove every combo too. Combos cannot take the D-pad, OK or Back, so the Back held for 6 seconds escape is not needed for them.
+CLEAR THIS COMBO removes one. RESET ALL REMAPS in Setup, CONTROLS, ADVANCED, and the adb command `adb shell am start -n com.nokoding.deck/.HomeActivity --es deck_cmd reset_remap`, remove every combo too. Combos cannot take the D-pad, OK or Back, so the Back held for 6 seconds escape is not needed for them.
 
 ## What could not be checked
 
-- Whether the onn box passes every controller button to the overlay service, so a combo may work in Visor and not over some other app. Setup, REMAP, LEARN A BUTTON shows what reaches Visor and what reaches the service for a single button.
+- Whether the onn box passes every controller button to the overlay service, so a combo may work in Visor and not over some other app. Setup, CONTROLS, LEARN A BUTTON shows what reaches Visor and what reaches the service for a single button.
 - How it feels in a real game: the first button reaching the game is how Android works, and some games react to it.

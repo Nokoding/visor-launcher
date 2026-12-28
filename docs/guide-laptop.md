@@ -4,7 +4,7 @@ Same steps as [the phone guide](guide-termux.md). Use this one if you have a Win
 
 Every command is in a code block, with one line on what it does. All the commands in one list: [adb-commands.md](adb-commands.md).
 
-Visor Launcher is a beta. Read [KNOWN-ISSUES.md](../KNOWN-ISSUES.md) first. Nothing here can brick the TV, and every change has an undo, but you are the one running the commands.
+Read [KNOWN-ISSUES.md](../KNOWN-ISSUES.md) first. Nothing here can brick the TV, and every change has an undo, but you are the one running the commands.
 
 ## 1. Prepare the TV
 
@@ -65,15 +65,15 @@ If you have an Android 9 or 10 box, plug in USB or use `adb connect TVIP:5555` a
 
 ## 4. Install the APK
 
-1. Download the newest `visor-launcher-*.apk` from https://github.com/Nokoding/visor-launcher/releases . The beta is marked "Pre-release". The latest-release link on GitHub skips pre-releases, so use this list.
-2. Check the download is the one that was published. The release notes show a SHA-256 line.
-   - Windows: `certutil -hashfile visor-launcher-v2.19-beta.apk SHA256`
-   - macOS: `shasum -a 256 visor-launcher-v2.19-beta.apk`
-   - Linux: `sha256sum visor-launcher-v2.19-beta.apk`
+1. Download the newest `visor-launcher-*.apk` from https://github.com/Nokoding/visor-launcher/releases .
+2. Check the download is the one that was published. The release notes and `SHA256SUMS.txt` list the SHA-256.
+   - Windows: `certutil -hashfile visor-launcher-v2.67.apk SHA256`
+   - macOS: `shasum -a 256 visor-launcher-v2.67.apk`
+   - Linux: `sha256sum visor-launcher-v2.67.apk`
    The result must match the line in the notes. If it does not, do not install it.
 3. Install and start it:
 ```
-adb install -r visor-launcher-v2.19-beta.apk
+adb install -r visor-launcher-v2.67.apk
 adb shell am start -n com.nokoding.deck/.HomeActivity
 ```
 `install -r` installs or updates and keeps your settings. The app is named Visor Launcher, but its package is still `com.nokoding.deck`, which is why that name appears in the commands.

@@ -25,23 +25,23 @@ final class Guards28 {
         if (dir == null) return;
         try {
             File deck = new File(dir, "../../../..");
-            String mf = read(new File(deck, "AndroidManifest.xml"));
+            String mf = Guards27.publicManifest(read(new File(deck, "AndroidManifest.xml")));
             check(mf.contains("<uses-permission android:name=\"android.permission.KILL_BACKGROUND_PROCESSES\"") && !mf.contains("<uses-permission android:name=\"android.permission.FORCE_STOP_PACKAGES\"")
                     && mf.contains("<uses-permission android:name=\"android.permission.WRITE_SECURE_SETTINGS\"") && !mf.contains("<uses-permission android:name=\"android.permission.INTERNET\""),
                     "KILL_BACKGROUND_PROCESSES and WRITE_SECURE_SETTINGS (so adb pm grant works) are asked for, FORCE_STOP_PACKAGES and INTERNET are not");
             String svc = read(new File(deck, "res/xml/ps_service.xml"));
             check(svc.contains("android:canRetrieveWindowContent=\"true\"") && svc.contains("typeWindowStateChanged") && !svc.contains("typeAllMask") && !svc.contains("typeWindowContentChanged"),
                     "the accessibility config reads window content (for FORCE STOP) but still listens for window state changes only");
-            // hidden API reflection lives in exactly one class
+            // hidden API reflection lives in one class of the app, and in the 2.53 adb helper, which runs outside the app as the shell user
             String[] files = new File(dir).list();
             boolean only = true;
             String where = "";
             if (files != null) for (String f : files) {
-                if (!f.endsWith(".java") || f.equals("DisplayControl.java")) continue;
+                if (!f.endsWith(".java") || f.equals("DisplayControl.java") || f.equals("TvAdbHelper.java")) continue;
                 String t = read(new File(dir, f));
                 if (t.contains("android.os.ServiceManager") || t.contains("IWindowManager")) { only = false; where += " " + f; }
             }
-            check(only, "hidden API reflection (ServiceManager, IWindowManager) is only in DisplayControl:" + where);
+            check(only, "hidden API reflection (ServiceManager, IWindowManager) is only in DisplayControl and TvAdbHelper:" + where);
             String dc = read(new File(dir, "DisplayControl.java"));
             check(dc.contains("catch (Throwable") && dc.contains("static String apply(") && dc.contains("static String restore("), "DisplayControl catches everything and reports a reason");
             // restore does not read saved data

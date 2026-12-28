@@ -4,7 +4,7 @@ New in 2.17. Visor has six built-in themes and a CUSTOM one. The theme editor le
 
 ## The editor
 
-Setup, LOOK, THEME EDITOR. The page has:
+Setup, SYSTEM, LOOK, ADVANCED, THEME EDITOR. The page has:
 
 | Row | What it does |
 |---|---|
@@ -15,7 +15,7 @@ Setup, LOOK, THEME EDITOR. The page has:
 | SAVED THEMES, LOAD THEME | The theme files found in the themes folder, and loading the one you picked into CUSTOM |
 | THEME NAME, SAVE THEME FILE | Writes your colors to NAME.json in the themes folder |
 | RELOAD THEMES, THEMES FOLDER | Scans the folder again, and shows where it is |
-| RESET THEME EDITOR | Forgets the editor's colors and goes back to the two color mixer (Setup, LOOK, CUSTOM COLORS) |
+| RESET THEME EDITOR | Forgets the editor's colors and goes back to the two color mixer (Setup, SYSTEM, LOOK, CUSTOM COLORS) |
 
 Two more colors are worked out for you: the second background (a little of the accent mixed into the background) and the quiet text (the text color faded toward the background). A file can name them too.
 
@@ -53,13 +53,13 @@ Visor creates the folder the first time you press SAVE THEME FILE. Open Visor on
 
 ## Sharing without the internet
 
-Visor has no INTERNET permission and keeps it that way. Sharing is a file that moves through your phone:
+Visor has no theme sharing service. Sharing is a file that moves through your phone:
 
 1. On the TV, press SAVE THEME FILE.
 2. On your phone, Termux: `bash deck/tools/export-theme.sh TVIP:PORT "NEON TEA"` copies the file to the phone. `--list` instead of a name lists what is on the TV.
 3. Send the file to a friend with any messenger or cloud drive.
 4. Your friend runs `bash deck/tools/install-theme.sh TVIP:PORT "NEON TEA.json"`. The script checks the name, the size and that it looks like a theme, pushes it, and tells Visor to rescan (`deck_cmd reload_themes`).
-5. On their TV: Setup, LOOK, THEME EDITOR, pick it under SAVED THEMES, LOAD THEME.
+5. On their TV: Setup, SYSTEM, LOOK, ADVANCED, THEME EDITOR, pick it under SAVED THEMES, LOAD THEME.
 
 By hand: `adb push "NEON TEA.json" /sdcard/Android/data/com.nokoding.deck/files/themes/` then `adb shell am start -n com.nokoding.deck/.HomeActivity --es deck_cmd reload_themes`.
 

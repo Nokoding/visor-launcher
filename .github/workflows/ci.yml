@@ -18,8 +18,11 @@ jobs:
           java-version: "17"
       - name: Get the org.json jar the tests use
         run: curl -fsSL -o "$RUNNER_TEMP/json.jar" https://repo1.maven.org/maven2/org/json/json/20231013/json-20231013.jar
-      - name: Logic tests
+      - name: TV app tests
         run: bash deck/tools/test.sh "$RUNNER_TEMP/json.jar"
+      - name: Visor Link tests
+        run: |
+          if [ -f link/tools/test.sh ]; then bash link/tools/test.sh "$RUNNER_TEMP/json.jar"; else echo "no link/ folder"; fi
 
   build:
     runs-on: ubuntu-latest
@@ -29,20 +32,19 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Android SDK
+      - name: Android SDK and NDK
         run: |
           curl -fsSL -o "$RUNNER_TEMP/cmdline.zip" https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
           mkdir -p "$HOME/sdk/cmdline-tools"
           unzip -q "$RUNNER_TEMP/cmdline.zip" -d "$HOME/sdk/cmdline-tools"
           mv "$HOME/sdk/cmdline-tools/cmdline-tools" "$HOME/sdk/cmdline-tools/latest"
-          yes | "$HOME/sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$HOME/sdk" "platforms;android-34" "build-tools;34.0.0" > /dev/null
+          yes | "$HOME/sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$HOME/sdk" "platforms;android-34" "build-tools;34.0.0" "ndk;27.3.13750724" > /dev/null
       - name: Build with a throwaway key
         run: |
           keytool -genkeypair -keystore "$RUNNER_TEMP/ci.keystore" -alias ci -keyalg RSA -keysize 2048 -validity 2 -dname "CN=ci" -storepass cipass1234 -keypass cipass1234
           echo cipass1234 > "$RUNNER_TEMP/pw.txt"
-          bash deck/tools/build.sh "$HOME/sdk" "$RUNNER_TEMP/ci.keystore" "$RUNNER_TEMP/pw.txt" "$RUNNER_TEMP/visor-ci.apk"
-      - name: Check the APK
+          bash deck/tools/build.sh "$HOME/sdk" "$RUNNER_TEMP/ci.keystore" "$RUNNER_TEMP/pw.txt" "$RUNNER_TEMP/visor-launcher-ci.apk"
+          if [ -f link/build.sh ]; then bash link/build.sh "$HOME/sdk" "$RUNNER_TEMP/ci.keystore" "$RUNNER_TEMP/pw.txt" "$RUNNER_TEMP/visor-link-ci.apk"; fi
+      - name: Show what was built
         run: |
-          BT="$HOME/sdk/build-tools/34.0.0"
-          "$BT/aapt2" dump badging "$RUNNER_TEMP/visor-ci.apk" | grep "^package"
-          if "$BT/aapt2" dump badging "$RUNNER_TEMP/visor-ci.apk" | grep -q "android.permission.INTERNET"; then echo "INTERNET permission found"; exit 1; fi
+          for f in "$RUNNER_TEMP"/*-ci.apk; do "$HOME/sdk/build-tools/34.0.0/aapt2" dump badging "$f" | grep "^package"; done

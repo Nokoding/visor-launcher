@@ -18,7 +18,7 @@ Any key, stick move or click while something animates finishes it on the spot, t
 
 ## The options
 
-Setup, ANIMATIONS, OPTIONS FLYOUT. PREVIEW at the top plays the real flyout on the focused app, with sample rows. OK or Back takes you straight back to the options, so you can tune and replay.
+Setup, SYSTEM, LOOK, ADVANCED, OPTIONS FLYOUT. PREVIEW at the top plays the real flyout on the focused app, with sample rows. OK or Back takes you straight back to the options, so you can tune and replay.
 
 | Option | Values | Default | What it does |
 |---|---|---|---|
@@ -40,21 +40,18 @@ Two speed rules keep long screens fast whatever you pick:
 - The row stagger shrinks on long lists so the last row starts within 280 ms (times the duration scale). A 12 row Setup tab doesn't take a second to start.
 - One row never types for longer than 320 ms (times the duration scale). Long rows like adb commands type faster than the set speed.
 
-## Text is always complete once it stops (2.4.1)
-
+## Text is always complete once it stops
 A finished, interrupted or restarted animation never leaves text cut short. 2.3 and 2.4 kept the line lengths from the moment the typing started. A focused row adds arrows to its value (`<  WHEEL  >`), a value change or a confirmation changes a row's text, and the old length cut it: the focused row showed `< WH`. The views now ask TextReveal for the characters of a line at its real length right now (`visible(i, actual)`). While typing it is a share of that length. Done, interrupted or idle, it is always the whole text. Only a close takes text away.
 
-## A refresh quiets one reveal only (2.5)
-
+## A refresh quiets one reveal only
 When Setup rebuilds the screen you are on after an action, the text does not retype. 2.4.1 did that by switching the panel to NONE for good, so every later tab switch on that panel also showed at once, whatever TEXT ANIMATION said. Now the panel keeps your real settings, the refresh shows its text at once, and the next tab switch types again. Any animation also wakes the frame loop by itself when it starts, so it can no longer stop half typed until another key press.
 
-## Row help in the footer (2.5)
-
+## Row help in the footer
 The help line under the rows uses the same options. It fades in when focus moves (TEXT ANIMATION NONE shows it at once), without ticks or a cursor. See the README for what it shows. A sentence too long for the footer scrolls, which is not part of the options. With Reduce effects on it stays still and is cut with three dots.
 
 ## Reduce effects
 
-Setup, MOTION, REDUCE EFFECTS wins over all of this: no icon glide, panels appear at once, text fades in within 120 ms, no stagger, no cursor, no ticks. NONE stays NONE.
+Setup, SYSTEM, LOOK, REDUCE EFFECTS wins over all of this: no icon glide, panels appear at once, text fades in within 120 ms, no stagger, no cursor, no ticks. NONE stays NONE.
 
 ## Sounds
 

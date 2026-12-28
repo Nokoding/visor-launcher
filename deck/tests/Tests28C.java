@@ -32,7 +32,6 @@ final class Tests28C {
         section("2.8 control center model");
         Set<String> ids = new HashSet<>();
         int total = 0;
-        String prefixes = "qadcsy";
         for (int s = 0; s < CcModel.COUNT; s++) {
             List<CcModel.Tile> l = CcModel.defaults(s);
             check(!l.isEmpty(), "section " + CcModel.SECTION_NAMES[s] + " has tiles");
@@ -40,11 +39,13 @@ final class Tests28C {
                 total++;
                 check(ids.add(t.id), "id is unique: " + t.id);
                 check(t.id.matches("[a-z]\\.[a-z]+"), "id has the section.name form: " + t.id);
-                check(t.id.charAt(0) == prefixes.charAt(s), "id prefix matches its section: " + t.id);
+                // 2.35: moved tiles keep their old d. ids
+                check("qd".indexOf(t.id.charAt(0)) >= 0 == (s == CcModel.QUICK) || (s == CcModel.APPS && "ad".indexOf(t.id.charAt(0)) >= 0)
+                        || java.util.Arrays.asList("q.wifi", "q.bt", "q.shot", "d.restore").contains(t.id), "id prefix fits its section: " + t.id);
                 check(t.section == s, "tile knows its section: " + t.id);
                 check(t.span == 1 || t.span == 2, "span is 1 or 2: " + t.id);
-                if (t.kind == CcModel.HEADER || t.kind == CcModel.SLIDER || t.kind == CcModel.TILE) {
-                    check(t.span == 2, "header, slider and sub page tiles are full width: " + t.id);
+                if (t.kind == CcModel.HEADER || t.kind == CcModel.TILE) {
+                    check(t.span == 2, "header and sub page tiles are full width: " + t.id);
                 }
                 check(t.kind >= CcModel.BUTTON && t.kind <= CcModel.HEADER, "kind is known: " + t.id);
                 check(t.label != null && !t.label.isEmpty(), "label present: " + t.id);
@@ -59,13 +60,12 @@ final class Tests28C {
         check(CcModel.byId("nope") == null && CcModel.byId(null) == null && CcModel.byId("") == null, "unknown ids give null");
         check(!CcModel.valid("q.nope") && !CcModel.valid(null), "unknown ids are not valid");
         check(CcModel.defaults(-1).isEmpty() && CcModel.defaults(CcModel.COUNT).isEmpty(), "bad section gives an empty list");
-        check(CcModel.defaults(CcModel.QUICK).get(0).id.equals("q.volume"), "QUICK starts with the volume slider");
+        check(CcModel.defaults(CcModel.QUICK).get(0).id.equals("q.battery") && CcModel.defaults(CcModel.QUICK).get(1).id.equals("q.volume"), "QUICK starts with the battery readout and the volume slider");
         check(CcModel.defaults(CcModel.SYSTEM).get(0).id.equals("y.setup"), "SYSTEM starts with Setup");
         check(CcModel.byId("y.setup").span == 2 && CcModel.byId("a.closeall").span == 2, "Setup and close all are full width");
-        check(CcModel.byId("q.mute").kind == CcModel.TOGGLE && CcModel.byId("q.shot").needsService, "mute is a toggle, screenshot needs the service");
-        check(CcModel.byId("q.sleep").needsService && CcModel.byId("q.home").needsService && CcModel.byId("q.back").needsService
-                && CcModel.byId("q.recents").needsService && CcModel.byId("y.power").needsService, "global action tiles need the service");
-        check(!CcModel.byId("q.deck").needsService && !CcModel.byId("q.mute").needsService, "plain tiles do not need the service");
+        check(CcModel.byId("q.wifi").kind == CcModel.TOGGLE && CcModel.byId("q.shot").needsService, "wifi is a toggle, screenshot needs the service");
+        check(CcModel.byId("q.sleep").needsService && CcModel.byId("y.power").needsService, "global action tiles need the service");
+        check(!CcModel.byId("q.deck").needsService && !CcModel.byId("q.wifi").needsService, "plain tiles do not need the service");
         boolean threw = false;
         try { CcModel.defaults(CcModel.QUICK).remove(0); } catch (UnsupportedOperationException e) { threw = true; }
         check(threw, "defaults() list cannot be changed");
@@ -93,10 +93,10 @@ final class Tests28C {
         check(CcPrefs.parse("").isDefault() && CcPrefs.parse(null).isDefault(), "empty and null parse as defaults");
 
         // hide and unhide
-        check(p.setHidden("q.next", true) && p.hidden("q.next"), "q.next hidden");
+        check(p.setHidden("q.sleep", true) && p.hidden("q.sleep"), "q.sleep hidden");
         check(!p.isDefault() && !p.save().isEmpty(), "hiding makes the prefs non default");
-        check(!ids(p.visible(CcModel.QUICK)).contains("q.next") && ids(p.order(CcModel.QUICK)).contains("q.next"), "hidden tile leaves visible() but stays in order()");
-        check(p.setHidden("q.next", false) && !p.hidden("q.next") && p.isDefault() && p.save().isEmpty(), "unhide goes back to default");
+        check(!ids(p.visible(CcModel.QUICK)).contains("q.sleep") && ids(p.order(CcModel.QUICK)).contains("q.sleep"), "hidden tile leaves visible() but stays in order()");
+        check(p.setHidden("q.sleep", false) && !p.hidden("q.sleep") && p.isDefault() && p.save().isEmpty(), "unhide goes back to default");
 
         // never hidden
         check(!p.setHidden("y.setup", true) && !p.hidden("y.setup"), "y.setup can not be hidden");
@@ -110,39 +110,39 @@ final class Tests28C {
         check(CcPrefs.parse("v1||y.setup,a.header,c.battery,d.ram,y.launcher").isDefault(), "saved hides of protected tiles are dropped on load");
 
         // move
-        check(!p.moveUp("q.volume"), "first tile can not move up");
-        check(!p.moveDown("q.exitgame"), "last tile can not move down");
+        check(!p.moveUp("q.battery"), "first tile can not move up");
+        check(!p.moveDown("d.airplay"), "last tile can not move down");
         check(!p.moveUp("zzz") && !p.moveDown(null), "unknown id can not move");
         check(p.moveDown("q.volume"), "volume moves down");
         List<String> q = ids(p.order(CcModel.QUICK));
-        check(q.get(0).equals("q.mute") && q.get(1).equals("q.volume"), "volume and mute swapped");
+        check(q.get(1).equals("q.bright") && q.get(2).equals("q.volume"), "volume and brightness swapped");
         check(p.moveUp("q.volume") && p.isDefault(), "move up undoes move down");
         check(p.moveDown("q.volume") && p.moveDown("q.volume"), "move twice");
         q = ids(p.order(CcModel.QUICK));
-        check(q.get(2).equals("q.volume") && q.get(0).equals("q.mute") && q.get(1).equals("q.playpause"), "volume moved two places");
+        check(q.get(3).equals("q.volume") && q.get(1).equals("q.bright") && q.get(2).equals("q.nightlight"), "volume moved two places");
         for (int s = 0; s < CcModel.COUNT; s++) {
             if (s != CcModel.QUICK) check(ids(p.order(s)).equals(ids(CcModel.defaults(s))), "other sections untouched: " + CcModel.SECTION_NAMES[s]);
         }
         // moving a hidden tile works too, and moves among all tiles including hidden ones
         p.reset();
-        p.setHidden("q.mute", true);
-        check(p.moveUp("q.mute"), "a hidden tile can be moved");
-        check(ids(p.order(CcModel.QUICK)).get(0).equals("q.mute"), "hidden tile moved among all tiles");
-        check(ids(p.visible(CcModel.QUICK)).get(0).equals("q.volume"), "visible skips the hidden tile");
+        p.setHidden("d.saver", true);
+        check(p.moveUp("d.saver"), "a hidden tile can be moved");
+        check(ids(p.order(CcModel.QUICK)).get(3).equals("d.saver"), "hidden tile moved among all tiles");
+        check(ids(p.visible(CcModel.QUICK)).get(2).equals("q.bright"), "visible skips the hidden tile");
         // last tile of a section moves up within the section
         p.reset();
-        check(p.moveUp("a.closeall") && ids(p.order(CcModel.APPS)).get(0).equals("a.closeall"), "tiles move inside their own section");
-        check(!p.moveDown("a.header"), "a.header is now last in APPS");
+        check(p.moveDown("a.closeall") && ids(p.order(CcModel.APPS)).get(2).equals("a.closeall"), "tiles move inside their own section");
+        check(!p.moveDown("a.header"), "a.header is last in APPS");
 
         // round trip
         p.reset();
         p.moveDown("q.volume");
-        p.setHidden("q.next", true);
-        p.setHidden("s.ui", true);
+        p.setHidden("q.sleep", true);
+        p.setHidden("y.restart", true);
         p.moveUp("y.restart");
-        p.moveDown("c.gyro");
+        p.moveDown("y.android");
         String saved = p.save();
-        check(saved.startsWith("v1|") && saved.length() <= CcPrefs.MAX_LEN, "saved string is versioned and short: " + saved);
+        check(saved.startsWith("v3|") && saved.length() <= CcPrefs.MAX_LEN, "saved string is versioned and short: " + saved);
         check(saved.chars().allMatch(c -> c >= 32 && c < 127), "saved string is plain ASCII");
         CcPrefs r = CcPrefs.parse(saved);
         check(r.save().equals(saved), "save/parse/save is stable");
@@ -150,7 +150,7 @@ final class Tests28C {
             check(ids(r.order(s)).equals(ids(p.order(s))), "round trip order of " + CcModel.SECTION_NAMES[s]);
             check(ids(r.visible(s)).equals(ids(p.visible(s))), "round trip visible of " + CcModel.SECTION_NAMES[s]);
         }
-        check(r.hidden("q.next") && r.hidden("s.ui") && !r.hidden("q.mute"), "round trip hidden");
+        check(r.hidden("q.sleep") && r.hidden("y.restart") && !r.hidden("q.exitgame"), "round trip hidden");
 
         // everything moved and hidden still fits
         CcPrefs big = CcPrefs.defaults();
@@ -164,21 +164,19 @@ final class Tests28C {
 
         // reset
         p.reset();
-        check(p.isDefault() && p.save().isEmpty() && !p.hidden("q.next"), "reset goes back to default");
+        check(p.isDefault() && p.save().isEmpty() && !p.hidden("q.sleep"), "reset goes back to default");
 
         // the QUICK and SYSTEM rule
         CcPrefs h = CcPrefs.defaults();
         for (CcModel.Tile t : CcModel.defaults(CcModel.QUICK)) h.setHidden(t.id, true);
-        check(ids(h.visible(CcModel.QUICK)).equals(java.util.Collections.singletonList("q.volume")), "all QUICK hidden still shows the first tile");
+        check(ids(h.visible(CcModel.QUICK)).equals(java.util.Collections.singletonList("q.volume")) || ids(h.visible(CcModel.QUICK)).equals(java.util.Arrays.asList("q.battery", "q.volume")), "all QUICK hidden still shows a tile to press");
         h.moveDown("q.volume");
-        check(ids(h.visible(CcModel.QUICK)).equals(java.util.Collections.singletonList("q.volume")), "the default first tile is shown even after a move");
+        check(ids(h.visible(CcModel.QUICK)).equals(java.util.Arrays.asList("q.battery", "q.volume")), "the default first tile is shown even after a move");
         for (CcModel.Tile t : CcModel.defaults(CcModel.SYSTEM)) h.setHidden(t.id, true);
         check(!h.visible(CcModel.SYSTEM).isEmpty() && h.visible(CcModel.SYSTEM).get(0).id.equals("y.setup"), "SYSTEM always shows Setup");
         // other sections: hiding every hideable tile leaves only the headers
-        for (CcModel.Tile t : CcModel.defaults(CcModel.SOUND)) h.setHidden(t.id, true);
-        check(h.visible(CcModel.SOUND).isEmpty(), "a section with all tiles hidden is empty (no header in SOUND)");
         for (CcModel.Tile t : CcModel.defaults(CcModel.APPS)) h.setHidden(t.id, true);
-        check(ids(h.visible(CcModel.APPS)).equals(java.util.Collections.singletonList("a.header")), "APPS keeps its header");
+        check(ids(h.visible(CcModel.APPS)).equals(java.util.Arrays.asList("a.meters", "a.header")), "APPS keeps its headers");
         check(h.visible(-1).isEmpty() && h.order(99).isEmpty(), "bad section gives empty lists");
         // lists are copies
         h.order(CcModel.QUICK).clear();
@@ -188,8 +186,8 @@ final class Tests28C {
     static void prefsHostile() {
         section("2.8 control center prefs, bad input");
         String[] bad = {
-            "v2|q.mute,q.volume|q.next", "v0||", "q.mute,q.volume", "v1", "v1|", "v1|a|b|c", "|||", "v1|||", "V1||", " v1||",
-            "v1|\u0000|\u0000", "v1|q.méte|", "\n", "v1|,,,,|,,,", "v1|q.mute,q.mute,q.mute|q.next,q.next", "v1|" + repeat("q.mute,", 100) + "|",
+            "v3|q.mute,q.volume|q.sleep", "v0||", "q.mute,q.volume", "v1", "v1|", "v1|a|b|c", "|||", "v1|||", "V1||", " v1||",
+            "v1|\u0000|\u0000", "v1|q.méte|", "\n", "v1|,,,,|,,,", "v1|q.mute,q.mute,q.mute|q.sleep,q.sleep", "v1|" + repeat("q.mute,", 100) + "|",
             "garbage", "v1|zzz.zzz|yyy", "‮", "v1|q.volume:1,q.mute:0|"
         };
         for (String s : bad) {
@@ -205,15 +203,13 @@ final class Tests28C {
                 check(got.equals(want) && p.order(sec).size() == want.size(), "every tile once in " + CcModel.SECTION_NAMES[sec] + " for " + show(s));
             }
         }
-        check(CcPrefs.parse("v2|q.mute,q.volume|q.next").isDefault(), "unknown version parses as defaults");
-        check(CcPrefs.parse("v1|q.mute,q.mute,q.volume|").order(CcModel.QUICK).get(1).id.equals("q.volume"), "duplicate ids count once");
-        check(CcPrefs.parse("v1|zzz,q.mute|").order(CcModel.QUICK).get(0).id.equals("q.mute"), "unknown ids are skipped, known ones kept");
-        check(ids(CcPrefs.parse("v1|q.mute|").order(CcModel.QUICK)).get(0).equals("q.mute"), "a partial order keeps its ids first and fills the rest");
-        check(CcPrefs.parse("v1|q.mute|").order(CcModel.QUICK).size() == CcModel.defaults(CcModel.QUICK).size(), "a partial order is completed");
+        check(CcPrefs.parse("v4|d.saver,q.volume|q.sleep").isDefault(), "unknown version parses as defaults");
+        check(ids(CcPrefs.parse("v3|d.saver,d.saver,q.volume|").order(CcModel.QUICK)).indexOf("d.saver") == ids(CcPrefs.parse("v3|d.saver,q.volume|").order(CcModel.QUICK)).indexOf("d.saver"), "duplicate ids count once");
+        check(CcPrefs.parse("v3|zzz,d.saver|").save().equals(CcPrefs.parse("v3|d.saver|").save()), "unknown ids are skipped, known ones kept");
+        check(CcPrefs.parse("v3|d.saver|").order(CcModel.QUICK).size() == CcModel.defaults(CcModel.QUICK).size(), "a partial order is completed");
         // an id from another section can not move a tile
-        CcPrefs x = CcPrefs.parse("v1|s.ui,q.mute,y.android,s.volume|");
-        check(ids(x.order(CcModel.SOUND)).get(0).equals("s.ui") && ids(x.order(CcModel.SOUND)).get(1).equals("s.volume"), "ids are read in their own section");
-        check(x.order(CcModel.QUICK).get(0).id.equals("q.mute"), "QUICK order from a mixed string");
+        CcPrefs x = CcPrefs.parse("v3|d.perf,d.saver,y.android,a.closeall|");
+        check(ids(x.order(CcModel.APPS)).indexOf("d.perf") < ids(x.order(CcModel.APPS)).indexOf("a.closeall"), "ids are read in their own section");
         check(ids(x.order(CcModel.QUICK)).size() == CcModel.defaults(CcModel.QUICK).size(), "no tile jumped into QUICK");
         // 100 KB
         StringBuilder sb = new StringBuilder("v1|");

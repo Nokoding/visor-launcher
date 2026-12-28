@@ -4,7 +4,7 @@ Same steps as [the laptop guide](guide-laptop.md). Use this one if you have an A
 
 Every command is in a code block, with one line on what it does. All the commands in one list: [adb-commands.md](adb-commands.md).
 
-Visor Launcher is a beta. Read [KNOWN-ISSUES.md](../KNOWN-ISSUES.md) first. Nothing here can brick the TV, and every change has an undo, but you are the one running the commands.
+Read [KNOWN-ISSUES.md](../KNOWN-ISSUES.md) first. Nothing here can brick the TV, and every change has an undo, but you are the one running the commands.
 
 ## 1. Prepare the TV
 
@@ -53,13 +53,13 @@ adb devices
 
 ## 4. Install the APK
 
-1. Find the newest `visor-launcher-*.apk` at https://github.com/Nokoding/visor-launcher/releases . The beta is marked "Pre-release". GitHub's "latest release" link skips pre-releases, so use this list. Copy the link of the `.apk` file.
-2. Download it in Termux and check it (the release notes show a SHA-256 line):
+1. Find the newest `visor-launcher-*.apk` at https://github.com/Nokoding/visor-launcher/releases . Copy the link of the `.apk` file.
+2. Download it in Termux and check it (the release notes list the SHA-256 of each file):
 ```
-curl -L -o visor.apk https://github.com/Nokoding/visor-launcher/releases/download/v2.19-beta/visor-launcher-v2.19-beta.apk
+curl -L -o visor.apk https://github.com/Nokoding/visor-launcher/releases/download/v2.67/visor-launcher-v2.67.apk
 sha256sum visor.apk
 ```
-The `sha256sum` result must match the SHA-256 line in the release notes. If it does not, do not install it.
+The `sha256sum` result must match the line for this file in the release notes. If it does not, do not install it.
 3. Install and start it:
 ```
 adb -s TVIP:PORT install -r visor.apk

@@ -1,18 +1,35 @@
 name: Release
 
-# Builds the APK, signs it with the key in the repository secrets and publishes a GitHub prerelease.
-# Secrets needed (Settings, Secrets and variables, Actions): DECK_KEYSTORE_B64 and DECK_KS_PASS.
-# Optional variable: EXPECTED_CERT_SHA256. See CONTRIBUTING.md.
+# Builds the TV app and Visor Link for Android from source, signs both with the key in the repository secrets, takes the
+# unsigned iPhone and iPad app from a finished "Visor Link for iOS" run, and publishes one release with all three.
+# Secrets needed (Settings, Secrets and variables, Actions): DECK_KEYSTORE_B64 and DECK_KS_PASS. See CONTRIBUTING.md.
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag, for example v2.18-beta"
+        description: "Release tag, for example v2.67"
         required: true
+      visor_version:
+        description: "Version of the TV app, for example 2.67"
+        required: true
+      link_version:
+        description: "Version of Visor Link, Android and iOS, for example 1.17"
+        required: true
+      ipa_run:
+        description: "Run id of the finished \"Visor Link for iOS\" workflow that built the .ipa"
+        required: true
+      draft:
+        description: "Make a draft to look at before publishing"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
+  actions: read
+
+env:
+  CERT_SHA256: edae1fa04e6dac00154ad1b97814d9327df982284735581e1d29dfbf0903e406
 
 jobs:
   release:
@@ -23,63 +40,97 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Check the signing secrets exist
+      - name: Check the inputs and the secrets
         env:
+          TAG: ${{ inputs.tag }}
+          VV: ${{ inputs.visor_version }}
+          LV: ${{ inputs.link_version }}
+          RUN: ${{ inputs.ipa_run }}
           KS: ${{ secrets.DECK_KEYSTORE_B64 }}
           PW: ${{ secrets.DECK_KS_PASS }}
         run: |
-          if [ -z "$KS" ] || [ -z "$PW" ]; then
-            echo "The secrets DECK_KEYSTORE_B64 and DECK_KS_PASS are not set. See CONTRIBUTING.md, Releases and signing."
-            exit 1
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+(\.[0-9]+)+$ ]] || { echo "The tag must look like v2.67"; exit 1; }
+          [[ "$VV" =~ ^[0-9]+(\.[0-9]+)+$ && "$LV" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "Versions must look like 2.67"; exit 1; }
+          [[ "$RUN" =~ ^[0-9]+$ ]] || { echo "ipa_run must be a run id (digits)"; exit 1; }
+          [ -f "docs/releases/$TAG.md" ] || { echo "docs/releases/$TAG.md is missing"; exit 1; }
+          if [ -z "$KS" ] || [ -z "$PW" ]; then echo "The secrets DECK_KEYSTORE_B64 and DECK_KS_PASS are not set. See CONTRIBUTING.md."; exit 1; fi
+      - name: Get the iPhone and iPad app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.ipa_run }}
+          LV: ${{ inputs.link_version }}
+        run: |
+          set -euo pipefail
+          INFO="$(gh run view "$RUN" --repo "$GITHUB_REPOSITORY" --json workflowName,conclusion,headSha --jq '[.workflowName, .conclusion, .headSha] | @tsv')"
+          IFS=$'\t' read -r NAME RESULT SHA <<< "$INFO"
+          [ "$NAME" = "Visor Link for iOS" ] || { echo "Run $RUN is not a Visor Link for iOS run"; exit 1; }
+          [ "$RESULT" = "success" ] || { echo "Run $RUN did not succeed"; exit 1; }
+          echo "The iOS app was built from commit $SHA"
+          mkdir -p "$RUNNER_TEMP/ipa" out
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name ipa --dir "$RUNNER_TEMP/ipa"
+          IPA="out/visor-link-v$LV.ipa"
+          cp "$RUNNER_TEMP/ipa/VisorLink.ipa" "$IPA"
+          if unzip -Z1 "$IPA" | grep -qi sideinstaller || [ "$(unzip -p "$IPA" | grep -aci sideinstaller || true)" != "0" ]; then
+            echo "The .ipa contains sideinstaller, which must not be published"; exit 1
           fi
+          GOT="$(python3 -I -c 'import plistlib,re,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); n=[x for x in z.namelist() if re.fullmatch(r"Payload/[^/]+\.app/Info\.plist", x)][0]; print(plistlib.loads(z.read(n))["CFBundleShortVersionString"])' "$IPA")"
+          [ "$GOT" = "$LV" ] || { echo "The .ipa says version $GOT, not $LV"; exit 1; }
       - name: Tests
         run: |
           curl -fsSL -o "$RUNNER_TEMP/json.jar" https://repo1.maven.org/maven2/org/json/json/20231013/json-20231013.jar
           bash deck/tools/test.sh "$RUNNER_TEMP/json.jar"
-      - name: Android SDK
+          bash link/tools/test.sh "$RUNNER_TEMP/json.jar"
+      - name: Android SDK and NDK
         run: |
           curl -fsSL -o "$RUNNER_TEMP/cmdline.zip" https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
           mkdir -p "$HOME/sdk/cmdline-tools"
           unzip -q "$RUNNER_TEMP/cmdline.zip" -d "$HOME/sdk/cmdline-tools"
           mv "$HOME/sdk/cmdline-tools/cmdline-tools" "$HOME/sdk/cmdline-tools/latest"
-          yes | "$HOME/sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$HOME/sdk" "platforms;android-34" "build-tools;34.0.0" > /dev/null
-      - name: Build and sign
+          yes | "$HOME/sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$HOME/sdk" "platforms;android-34" "build-tools;34.0.0" "ndk;27.3.13750724" > /dev/null
+      - name: Build and sign both Android apps
         env:
           KS: ${{ secrets.DECK_KEYSTORE_B64 }}
           PW: ${{ secrets.DECK_KS_PASS }}
-          EXPECTED: ${{ vars.EXPECTED_CERT_SHA256 }}
+          VV: ${{ inputs.visor_version }}
+          LV: ${{ inputs.link_version }}
         run: |
           set -euo pipefail
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/release.keystore" "$RUNNER_TEMP/pw.txt"' EXIT
           printf '%s' "$KS" | base64 -d > "$RUNNER_TEMP/release.keystore"
           printf '%s' "$PW" > "$RUNNER_TEMP/pw.txt"
-          bash deck/tools/build.sh "$HOME/sdk" "$RUNNER_TEMP/release.keystore" "$RUNNER_TEMP/pw.txt" "visor-launcher-${{ inputs.tag }}.apk"
+          bash deck/tools/build.sh "$HOME/sdk" "$RUNNER_TEMP/release.keystore" "$RUNNER_TEMP/pw.txt" "out/visor-launcher-v$VV.apk"
+          bash link/build.sh "$HOME/sdk" "$RUNNER_TEMP/release.keystore" "$RUNNER_TEMP/pw.txt" "out/visor-link-v$LV.apk"
           BT="$HOME/sdk/build-tools/34.0.0"
-          "$BT/aapt2" dump badging "visor-launcher-${{ inputs.tag }}.apk" | grep "^package"
-          if "$BT/aapt2" dump badging "visor-launcher-${{ inputs.tag }}.apk" | grep -q "android.permission.INTERNET"; then echo "INTERNET permission found"; exit 1; fi
-          CERT="$("$BT/apksigner" verify --print-certs "visor-launcher-${{ inputs.tag }}.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)"
-          echo "Signing certificate SHA-256: $CERT"
-          if [ -n "${EXPECTED:-}" ] && [ "$CERT" != "$EXPECTED" ]; then echo "The certificate does not match EXPECTED_CERT_SHA256"; exit 1; fi
-          sha256sum "visor-launcher-${{ inputs.tag }}.apk" | tee SHA256SUMS.txt
-          echo "CERT=$CERT" >> "$GITHUB_ENV"
-          rm -f "$RUNNER_TEMP/release.keystore" "$RUNNER_TEMP/pw.txt"
-      - name: Publish the prerelease
+          check() {
+            local cert
+            cert="$("$BT/apksigner" verify --print-certs "$1" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)"
+            [ "$cert" = "$CERT_SHA256" ] || { echo "$1 is not signed with the project's key"; exit 1; }
+            "$BT/aapt2" dump badging "$1" | grep "^package" | tee "$RUNNER_TEMP/badge.txt"
+            grep -q "versionName='$2'" "$RUNNER_TEMP/badge.txt" || { echo "$1 is not version $2"; exit 1; }
+          }
+          check "out/visor-launcher-v$VV.apk" "$VV"
+          check "out/visor-link-v$LV.apk" "$LV"
+      - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          VV: ${{ inputs.visor_version }}
+          LV: ${{ inputs.link_version }}
+          DRAFT: ${{ inputs.draft }}
         run: |
           set -euo pipefail
-          APK="visor-launcher-${{ inputs.tag }}.apk"
-          SUM="$(sha256sum "$APK" | cut -d' ' -f1)"
-          cat > notes.md <<NOTES
-          Visor Launcher ${{ inputs.tag }}, public beta. Most features were built without access to every TV: read KNOWN-ISSUES.md before you rely on it.
-
-          SHA-256 of $APK:
-
-              $SUM
-
-          Signing certificate SHA-256: $CERT
-
-          Check it: on a computer run sha256sum $APK, on Termux run sha256sum $APK, on Windows run certutil -hashfile $APK SHA256. The result must match the line above.
-
-          Install: adb install -r $APK  (see docs/guide-laptop.md or docs/guide-termux.md)
-          NOTES
-          gh release create "${{ inputs.tag }}" "$APK" SHA256SUMS.txt --prerelease --title "Visor Launcher ${{ inputs.tag }} (public beta)" --notes-file notes.md
+          cd out
+          FILES=("visor-launcher-v$VV.apk" "visor-link-v$LV.apk" "visor-link-v$LV.ipa")
+          sha256sum "${FILES[@]}" | tee SHA256SUMS.txt
+          {
+            cat "../docs/releases/$TAG.md"
+            printf '\nChecksums (SHA-256, also in SHA256SUMS.txt):\n\n```\n'
+            cat SHA256SUMS.txt
+            printf '```\n'
+          } > "$RUNNER_TEMP/notes.md"
+          MODE=(--latest)
+          if [ "$DRAFT" = "true" ]; then MODE=(--draft); fi
+          gh release create "$TAG" "${FILES[@]}" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Visor ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md" "${MODE[@]}"

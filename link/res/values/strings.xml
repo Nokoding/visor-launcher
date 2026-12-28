@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Visor Link</string>
+    <string name="service_label">Visor Link</string>
+    <string name="send_to_deck">Send to Visor</string>
+    <string name="play_on_tv">Play on TV</string>
+</resources>

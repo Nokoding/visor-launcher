@@ -23,8 +23,13 @@ body:
   - type: input
     id: version
     attributes:
-      label: Visor version (Setup, SYSTEM, VERSION)
+      label: Visor version (Setup → SYSTEM → VERSION)
   - type: textarea
     id: steps
     attributes:
       label: Steps to repeat it
+  - type: input
+    id: phone
+    attributes:
+      label: Phone or tablet and Visor Link version (if it matters)
+      placeholder: "Android 14 phone, Visor Link 1.17"

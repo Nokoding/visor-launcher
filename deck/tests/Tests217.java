@@ -25,7 +25,7 @@ final class Tests217 {
         for (int start = 0; start < TutorialModel.count(); start++) {
             int page = start, presses = 0;
             TutorialModel.TryState st = newState(page);
-            while (page < TutorialModel.count() - 1 && presses < 12) {
+            while (page < TutorialModel.count() - 1 && presses < 13) {
                 presses++;
                 if (st != null) st.onKey(R1, true);
                 boolean eaten = st != null && st.consumes(R1);

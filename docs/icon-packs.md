@@ -126,7 +126,7 @@ The last line is optional. Without it, open Setup and pick RELOAD ICONS.
 
 ## Choose it and reload in Setup
 
-Setup, APPS tab:
+Setup, SYSTEM, LOOK (the reload and status rows are under ADVANCED):
 
 - **ICON PACK**: left or right picks a pack, or NONE (APP ICONS). Icons reload right away.
 - **RELOAD ICONS**: unpacks any new zips in the icons folder, reloads every icon, and reopens the tab so new packs show up in the ICON PACK row.
@@ -170,7 +170,7 @@ Same safety rules as sound pack zips (the code is shared):
 
 ## Troubleshooting
 
-- **Nothing changed.** Check ICON PACK in Setup, APPS. A new pack is only picked by itself when it arrives through install-iconpack.sh or deck_cmd reload_icons. Otherwise pick it by hand.
+- **Nothing changed.** Check ICON PACK in Setup, SYSTEM, LOOK. A new pack is only picked by itself when it arrives through install-iconpack.sh or deck_cmd reload_icons. Otherwise pick it by hand.
 - **One app still shows its own icon.** The file name doesn't match the package. Open CHANGE ICON on that tile and compare. Also check USE CUSTOM ICON isn't OFF for that app.
 - **The pack isn't in the list.** Pick RELOAD ICONS. If it still isn't there, look at ICON PACK STATUS for the zip error.
 - **"NO ICON FILES".** The zip had no .png or .webp files Visor could use. JPG and SVG aren't supported.

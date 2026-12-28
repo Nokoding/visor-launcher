@@ -11,7 +11,7 @@ import android.view.View;
 
 /** Small angular button for the top bar and the dock. Shows a vector glyph or an app thumbnail. */
 final class Chip extends View {
-    static final int G_NONE = 0, G_GEAR = 1, G_WIFI = 2, G_ETH = 3, G_OFF = 4, G_INPUT = 5, G_HOME = 6, G_PLUS = 7;
+    static final int G_NONE = 0, G_GEAR = 1, G_WIFI = 2, G_ETH = 3, G_OFF = 4, G_INPUT = 5, G_HOME = 6, G_PLUS = 7, G_BELL = 8;
 
     int glyph;
     String label = "";
@@ -31,6 +31,10 @@ final class Chip extends View {
     private final Path plateShape = new Path();
     private final Paint glass = Ui.fill(), glassEdge = Ui.stroke(1);
     private CharSequence shown = "";
+    // 2.40 the count badge: pops in, pulses on a change and shrinks away
+    private static final long BADGE_MS = 220;
+    private int badge, badgeWas;
+    private long badgeAt;
 
     Chip(Context c) {
         super(c);
@@ -42,6 +46,34 @@ final class Chip extends View {
     }
 
     @Override public boolean hasOverlappingRendering() { return false; }
+
+    void setBadge(int n, boolean reduce) {
+        n = Math.max(0, n);
+        if (n == badge) return;
+        badgeWas = badge;
+        badge = n;
+        badgeAt = reduce ? 0 : android.os.SystemClock.uptimeMillis();
+        setContentDescription(n > 0 ? n + " unread" : null);
+        invalidate();
+    }
+
+    private void drawBadge(Canvas c, int w, int h) {
+        float t = badgeAt == 0 ? 1f : Math.min(1f, (android.os.SystemClock.uptimeMillis() - badgeAt) / (float) BADGE_MS);
+        if (t < 1f) postInvalidateOnAnimation(); else badgeAt = 0;
+        float scale = badge == 0 ? 1f - t : (badgeWas == 0 ? t : 1f + 0.25f * (float) Math.sin(Math.PI * t));
+        int show = badge == 0 ? badgeWas : badge;
+        if (scale <= 0.01f || show <= 0) return;
+        float rad = h * 0.21f * scale, cx = w - h * 0.24f, cy = h * 0.24f;
+        gfill.setColor(Ui.T.a);
+        c.drawCircle(cx, cy, rad, gfill);
+        gfill.setColor(Ui.T.text);
+        text.setTextSize(h * 0.26f * scale);
+        text.setColor(Ui.T.bg0);
+        String s = show > 9 ? "9+" : String.valueOf(show);
+        c.drawText(s, cx - text.measureText(s) / 2f, cy - (text.ascent() + text.descent()) / 2f, text);
+        text.setColor(Ui.T.text);
+        text.setTextSize(h * 0.27f);
+    }
 
     void setGlyph(int g) { if (g != glyph) { glyph = g; invalidate(); } }
 
@@ -98,6 +130,7 @@ final class Chip extends View {
         float th = h * 0.56f, ty = (h - th) / 2f;
         if (label.isEmpty()) {
             drawGlyph(c, glyph, w / 2f, h / 2f, h * 0.56f);
+            if (badge > 0 || badgeAt != 0) drawBadge(c, w, h);
             return;
         }
         if (compact && app != null) {
@@ -210,6 +243,21 @@ final class Chip extends View {
                 gp.lineTo(cx + hs * 0.55f, cy + hs * 0.65f);
                 gp.lineTo(cx + hs * 0.55f, cy - hs * 0.2f);
                 c.drawPath(gp, gpaint);
+                break;
+            }
+            case G_BELL: {
+                gp.moveTo(cx - hs * 0.75f, cy + hs * 0.45f);
+                gp.lineTo(cx - hs * 0.52f, cy + hs * 0.2f);
+                gp.lineTo(cx - hs * 0.52f, cy - hs * 0.15f);
+                r.set(cx - hs * 0.52f, cy - hs * 0.67f, cx + hs * 0.52f, cy + hs * 0.37f);
+                gp.arcTo(r, 180, 180);
+                gp.lineTo(cx + hs * 0.52f, cy + hs * 0.2f);
+                gp.lineTo(cx + hs * 0.75f, cy + hs * 0.45f);
+                gp.close();
+                c.drawPath(gp, gpaint);
+                r.set(cx - hs * 0.2f, cy + hs * 0.45f, cx + hs * 0.2f, cy + hs * 0.8f);
+                c.drawArc(r, 0, 180, false, gpaint);
+                c.drawLine(cx, cy - hs * 0.67f, cx, cy - hs * 0.85f, gpaint);
                 break;
             }
             case G_PLUS: {

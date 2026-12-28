@@ -60,6 +60,11 @@ final class HapticPatterns {
             -1,         // type_tick (2.3: far too many for rumble)
             MENU_OPEN,  // flyout_open
             MENU_CLOSE, // flyout_close
+            -1,         // note (2.23: a new notification rumbles through its own Setup row, only when a pad was the last input)
+            -1,         // listen_start (2.38: the mic panel shows it, no rumble)
+            -1,         // listen_stop
+            TOGGLE,     // slider_up (2.40)
+            TOGGLE,     // slider_down
     };
 
     // Feel presets: {duration multiplier, left amp multiplier, right amp multiplier, heavy: add left from right}

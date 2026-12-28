@@ -146,12 +146,12 @@ final class RemapKey {
         k(111, "ESCAPE", "ESCAPE", NAV, "Sets what the Escape key does inside Visor, and outside Visor only if the system wide switch is on.");
 
         // never remappable
-        k(3, "HOME", "HOME", ADVANCED, "Home can be remapped only if the overlay service sees it, so check with HOME KEY CHECK first.");
+        k(3, "HOME", "HOME", ADVANCED, "Home can be remapped only if the overlay service sees it, so check with INPUT LAB first.");
         k(26, "POWER", "POWER", PROTECTED, "Power is handled by the system and stays as it is.");
         k(223, "SLEEP", "SLEEP", PROTECTED, "Sleep is handled by the system and stays as it is.");
         k(224, "WAKEUP", "WAKEUP", PROTECTED, "Wakeup is handled by the system and stays as it is.");
         k(276, "SOFT_SLEEP", "SOFT SLEEP", PROTECTED, "Soft sleep is handled by the system and stays as it is.");
-        k(110, "BUTTON_MODE", "PS BUTTON", PROTECTED, "The PS button belongs to the PS menu, set it in the PAD tab.");
+        k(110, "BUTTON_MODE", "PS BUTTON", PROTECTED, "The PS button belongs to the PS menu, set it in CONTROLS, ADVANCED.");
     }
 
     private static final java.util.HashMap<Integer, Def> BY_CODE = new java.util.HashMap<>();
@@ -276,7 +276,7 @@ final class RemapKey {
     /** Why a protected button cannot be remapped, for the learn screen. */
     static String protectedReason(long key) {
         int c = code(key);
-        if (c == 110) return "THE PS BUTTON OPENS THE PS MENU. SET IT IN THE PAD TAB.";
+        if (c == 110) return "THE PS BUTTON OPENS THE PS MENU. SET IT IN CONTROLS, ADVANCED.";
         if (c == 3) return "HOME NEEDS THE OVERLAY SERVICE AND THE HOME WARNING IN ADVANCED REMAP.";
         if (c == 26 || c == 223 || c == 224 || c == 276) return "POWER AND SLEEP STAY WITH THE SYSTEM.";
         if ((c >= 96 && c <= 109) || (c >= 188 && c <= 203)) return "GAME BUTTONS BELONG TO THE GAMES AND THE PS MENU.";

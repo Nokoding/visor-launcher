@@ -112,6 +112,39 @@ final class CcLayout {
         return Math.max(0, Math.min(max, top));
     }
 
+    // ---------------------------------------------------------------- 2.37 rows of different heights
+
+    /** Where each row starts, in row units, for rows of these heights. The last entry is the total. */
+    static int[] starts(int[] heights) {
+        int n = heights == null ? 0 : heights.length;
+        int[] out = new int[n + 1];
+        for (int i = 0; i < n; i++) out[i + 1] = out[i] + Math.max(1, heights[i]);
+        return out;
+    }
+
+    /** True when the whole row fits in a window of visible units whose first row is top. */
+    static boolean shows(int[] start, int visible, int top, int row) {
+        return row >= top && row >= 0 && row < start.length - 1 && start[row + 1] - start[top] <= visible;
+    }
+
+    /**
+     * scrollTop for rows of different heights: the smallest change to oldTop that shows focusRow whole. A focusRow below 0
+     * (the section strip) goes back to the first row, and so does any row that fits together with the first one, so what
+     * sits above the first tile (the meters) comes back into view.
+     */
+    static int scrollTop(int[] start, int visible, int focusRow, int oldTop) {
+        int rows = start.length - 1;
+        if (rows <= 0 || focusRow < 0) return 0;
+        int f = Math.min(focusRow, rows - 1);
+        if (start[f + 1] <= visible) return 0;
+        int max = 0;
+        while (max < rows - 1 && start[rows] - start[max] > visible) max++;
+        int top = Math.max(0, Math.min(max, oldTop));
+        if (f < top) top = f;
+        while (top < f && start[f + 1] - start[top] > visible) top++;
+        return top;
+    }
+
     /** A remembered focus index if it is in range and focusable, else the first focusable item, else STRIP. */
     static int remember(int[] spans, boolean[] focusable, int remembered) {
         int n = spans == null ? 0 : spans.length;

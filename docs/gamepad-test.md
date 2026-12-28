@@ -1,10 +1,14 @@
 # Gamepad test and gyro test
 
-Two screens in Setup, PAD (new in 2.2), plus GYRO CALIBRATION (new in 2.3). They check that every button and the motion sensors on your controller reach Visor. Both take over the whole screen and keep every button to themselves, so nothing behind them moves, opens or launches while you test.
+Two screens in Setup, SYSTEM, TESTS (new in 2.2), plus GYRO CALIBRATION (new in 2.3). They check that every button and the motion sensors on your controller reach Visor. Both take over the whole screen and keep every button to themselves, so nothing behind them moves, opens or launches while you test.
+
+![Gamepad test design mock. A drawing of the screen, not a photo.](images/tv-gamepad-test.webp)
+
+The images here are design mocks rendered from deck/tools/mock/test-mock.html with the same layout numbers as the app. They are not screenshots.
 
 ## Gamepad test
 
-Setup, PAD, GAMEPAD TEST, then pick a mode. You can switch modes on the screen too (the FULL TEST and QUICK TEST chips, or left and right on the remote).
+Setup, SYSTEM, TESTS, GAMEPAD TEST, then pick a mode. You can switch modes on the screen too (the FULL TEST and QUICK TEST chips, or left and right on the remote).
 
 **FULL TEST.** Each button lights up when you press it and stays lit. Press every required button once. When the last one goes in, you get a confetti burst, a short rising sound (the `test_complete` sound event) and ALL BUTTONS WORK. RESET (the chip, or OK on the remote) starts over. With Reduce effects on there's no confetti, the sound and the message still come.
 
@@ -42,7 +46,7 @@ The first time the home screen shows with a controller that has a gyro connected
 
 The 3D controller is a detailed model of a DualSense or an Xbox One style pad (credits in [gyro-models.md](gyro-models.md)), and you can use your own model file.
 
-Setup, PAD, GYRO TEST. A low poly controller turns as your real one turns. It's drawn with plain Canvas: a PlayStation or Xbox shape (generic gets the PlayStation shape without the touchpad), neon outline, faces shaded by how much they face you.
+Setup, SYSTEM, TESTS, GYRO TEST. A low poly controller turns as your real one turns. It's drawn with plain Canvas: a PlayStation or Xbox shape (generic gets the PlayStation shape without the touchpad), neon outline, faces shaded by how much they face you.
 
 - **RECENTER** (A on the controller, OK on the remote, or the chip): the way you hold it now becomes straight. The screen also recenters once on its own when the first sensor reading comes in. (In 2.2 X recentered too. In 2.3 X opens calibration.)
 - **CALIBRATE** (X or Square on the controller, or the chip): opens GYRO CALIBRATION, and comes back here when it's done.
@@ -78,7 +82,7 @@ The sensors are only switched on while this screen is open, and switched off whe
 
 ## Gyro calibration
 
-Setup, PAD, GYRO CALIBRATION, or X (Square) in the gyro test, or its CALIBRATE chip. It fixes the drift and the "model goes the wrong way" problems for one controller and remembers the result.
+Setup, SYSTEM, TESTS, GYRO CALIBRATION, or X (Square) in the gyro test, or its CALIBRATE chip. It fixes the drift and the "model goes the wrong way" problems for one controller and remembers the result.
 
 Three steps. The ring in the middle shows how far along each one is.
 
@@ -90,7 +94,7 @@ Exit any time with B, Back, holding Start and Select for 2 seconds, or the EXIT 
 
 What it changes: the saved bias and axes are used by the gyro test and by gyro sway on the home screen. The 2.2 behavior was zero bias and an assumed axis frame (X right, Y up, Z toward the player) that was never measured. A controller that has never been calibrated still runs that way.
 
-Saved per controller in Visor's settings, keyed by vendor id, product id and Android's device descriptor, so two controllers of the same model keep their own. Setup, PAD shows CALIBRATION (CALIBRATED with the date and bias, or NOT CALIBRATED) and RESET CALIBRATION, which clears it for the connected controller. Uninstalling Visor clears it too.
+Saved per controller in Visor's settings, keyed by vendor id, product id and Android's device descriptor, so two controllers of the same model keep their own. Setup, SYSTEM, TESTS shows CALIBRATION (CALIBRATED with the date and bias, or NOT CALIBRATED) and RESET CALIBRATION, which clears it for the connected controller. Uninstalling Visor clears it too.
 
 While a calibrated controller lies still for more than a second, its bias keeps being fine tuned with a slow average, and that's saved when the screen or the home screen sensor stops. It never updates while the controller moves, and a reading far from the current bias is ignored, so a slow steady turn can't be mistaken for bias.
 
@@ -126,8 +130,7 @@ The flat button and stick test draws an outline of the controller it detected: a
 
 The 3D controller in the gyro test is separate, see [gyro-models.md](gyro-models.md).
 
-## Steam style extras (2.17)
-
+## Steam style extras
 Taken from how Steam's Test Device Inputs works, as far as it could be read about (Steam was not run for this):
 
 - The checklist already counts the required buttons (for example 14/16). New: **SKIP NEXT** marks the first button not seen yet as skipped, for a button the box never reports (the PS button on this box, for one). It counts as done, and the report says how many were skipped. RESET clears the skips. QUICK TEST has nothing to skip.

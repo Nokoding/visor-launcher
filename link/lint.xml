@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- Visor Link is a one language, sideloaded tool. The screen text is plain English on purpose,
+         so the "string literal in setText" check does not apply. -->
+    <issue id="SetTextI18n" severity="ignore" />
+    <!-- adb never checks the TV's certificate (adbd's is self signed). Pairing is protected by the code, connecting by
+         the key the TV already trusts. This one class does that on purpose, see docs/visor-link.md. -->
+    <issue id="TrustAllX509TrustManager"><ignore path="**/adb/AdbTlsContext.java" /></issue>
+    <issue id="CustomX509TrustManager"><ignore path="**/adb/AdbTlsContext.java" /></issue>
+    <!-- 1.2: the custom views (CutCard, GlowButton, ToggleRow) are built in code only. There are no layout files, so no tool ever
+         inflates them with a (Context, AttributeSet) constructor. -->
+    <issue id="ViewConstructor" severity="ignore" />
+    <!-- 1.12: the launcher icons are the drawn icons as they are (one long path each). The launcher draws each once. -->
+    <issue id="VectorPath"><ignore path="**/drawable/ic_*_front.xml" /><ignore path="**/drawable/ic_*_mono.xml" /></issue>
+</lint>

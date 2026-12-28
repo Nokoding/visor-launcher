@@ -2,7 +2,7 @@
 
 New in 2.6. The spare buttons on your remote can run what you want. Channel up and down, TV, input and the account switcher are the ones you asked for, and any other button the remote has (color buttons, guide, info) works the same way. A short press and a long press each get an action: open an app, go Home, take a screenshot, change the volume, open Visor's PS menu and more.
 
-![The REMAP tab with example rules. A rendered preview, not a photo.](images/remap.webp)
+![The remap rows as they were in 2. A drawing of the screen, not a photo.](images/tv-remap.webp)
 
 Inside Visor this works with nothing else turned on. In other apps it needs the same accessibility service as the PS menu (PsService), which you switch on with one adb command from your phone, see [ps-menu.md](ps-menu.md). And it only works for buttons the box really hands to an app. Setup tells you which, see Learn a button below. Visor won't pretend otherwise.
 
@@ -15,7 +15,7 @@ Android gives an app no way to press another button for you. So a remap can't ma
 
 Newer Android does have something close: on Android 13 and newer an accessibility service can ask the system to send a D-pad key (GLOBAL_ACTION_DPAD_UP and its four friends, new in API 33, and GLOBAL_ACTION_KEYCODE_HEADSETHOOK in API 31). The system sends the key, not the app. Visor 2.6 doesn't use them. See the decisions at the end.
 
-## The REMAP tab
+## The remap rows
 
 Setup has an eighth tab, REMAP. The panel gets 120 px wider with eight tabs so the tab names still fit.
 
@@ -46,6 +46,7 @@ A button's page has SHORT PRESS, LONG PRESS, CLEAR THIS BUTTON and WHERE IT WORK
 | MEDIA PLAY PAUSE, MEDIA NEXT, MEDIA PREVIOUS, MEDIA STOP | Sent to the active media session with AudioManager.dispatchMediaKeyEvent | yes |
 | VOLUME UP, VOLUME DOWN, MUTE | AudioManager, with the system volume bar | yes |
 | ANDROID SETTINGS | Opens the box's settings | yes |
+| BRIGHTNESS UP, BRIGHTNESS DOWN, NIGHT LIGHT TOGGLE (2.31) | One brightness step, and the night light fade. They use the dim floor and need the overlay service outside Visor. See [brightness.md](brightness.md) | yes |
 | OPEN INPUT PICKER | Visor's own list of TV inputs (the HDMI inputs and so on). Hidden when Visor finds none, see below | yes |
 
 "Needs the service outside Visor" means that without it the action only runs for a button pressed inside Visor, because the button never reaches Visor from another app.
@@ -68,7 +69,7 @@ LEARN A BUTTON, "PRESS A BUTTON ON YOUR REMOTE". It works with any button, inclu
 It shows the button's name, key code, scan code, the device's name with vendor and product id, the source, and an id (the name Visor saves the rule under). Then two flags:
 
 - SEEN BY VISOR. The key reached Visor's own window.
-- SEEN BY THE OVERLAY SERVICE. The key reached the accessibility key filter. The service has to be on for this. If it's off the screen says so and shows the command from your phone (the same one as the PS menu), plus where the by hand version is (Setup, PAD, SHOW ENABLE COMMANDS).
+- SEEN BY THE OVERLAY SERVICE. The key reached the accessibility key filter. The service has to be on for this. If it's off the screen says so and shows the command from your phone (the same one as the PS menu), plus where the by hand version is (Setup, CONTROLS, ADVANCED, SHOW ENABLE COMMANDS).
 
 Reading the two flags:
 
@@ -123,14 +124,14 @@ Visor is the one reading its own keys, so while Visor is in front the service pa
 You can't use a computer, so every way out works from the TV or a phone.
 
 - Hold Back for 6 seconds, in Visor or in any app (service on). That removes every remap of the D-pad, OK and Back and turns SYSTEM WIDE NAVIGATION REMAP off. It works even if Back itself is remapped to DO NOTHING, because the timer watches the physical button. It's the first step of the decision, before any rule is looked at, and while it stands no navigation button is taken at all. Other remaps stay.
-- RESET ALL REMAPS in the REMAP tab, press OK twice. Everything off.
+- RESET ALL REMAPS in Setup, CONTROLS, ADVANCED, press OK twice. Everything off.
 - From a phone, with Visor installed:
 
 ```
 adb shell am start -n com.nokoding.deck/.HomeActivity --es deck_cmd reset_remap
 ```
 
-  It needs no D-pad, and it works in Visor's safe screen too. It's one of the short list of deck_cmd names Visor accepts and only touches Visor's own settings.
+  It needs no D-pad, and it works while the SAFE MENU is up too. It's one of the short list of deck_cmd names Visor accepts and only touches Visor's own settings.
 - Home always works unless you turned on REMAP HOME (2.17, below). The escape does not rely on it: five quick Home presses give it back, and so do Back held for 6 seconds and RESET ALL REMAPS.
 - The service never takes a button it has no rule for. An error in the remap path drops every half pressed button and lets the key through.
 - A press the service took ends in the service (its release is taken too), and a press that started in the app ends in the app, so a game never sees half a press.
@@ -190,7 +191,7 @@ Not known:
 
 ## The buttons Visor names
 
-Every button in the table has a name, a class and a sentence in the help line. The class says where it appears: standard buttons appear in the REMAP tab and the learn screen, advanced ones behind ADVANCED REMAP, navigation ones behind it too plus the system wide switch, and "never" ones can't be remapped.
+Every button in the table has a name, a class and a sentence in the help line. The class says where it appears: standard buttons appear with the remap rows and the learn screen, advanced ones behind ADVANCED REMAP, navigation ones behind it too plus the system wide switch, and "never" ones can't be remapped.
 
 | Code | Android constant | Visor calls it | Class |
 |---|---|---|---|
@@ -291,27 +292,23 @@ Every button in the table has a name, a class and a sentence in the help line. T
 
 Any code not in this table is a standard button, so a remote with a button this version doesn't know still works. Two groups stay out: typing keys (letters, digits, punctuation, the function and numpad keys) and the gamepad buttons (A, B, X, Y, the shoulders, Start and Select and BUTTON_1 to 16).
 
-## Decisions for you
+## Small points
 
-Things I chose where the brief left it open. Say if any should change.
+- Channel up and channel down are two rows, so each can have its own action.
+- Up to 500 ms counts as a short press. Hold OK uses 550 ms.
+- A DEFAULT short press next to a long press does nothing.
+- The learn screen does not learn the D-pad or OK, because they steer its top buttons.
 
-- Channel up and channel down are two rows, so each can have its own action. The brief said "up and down both".
-- Up to 500 ms counts as a short press. Visor's own hold OK uses 550 ms, so the two thresholds differ by a little.
-- A DEFAULT short press next to a long press does nothing, since DEFAULT can't be kept.
-- On Android 13 and newer the service could also make the system press D-pad keys for you (GLOBAL_ACTION_DPAD_*), which would allow system wide "this button acts as Up" actions. Not added. The onn box's Android version decides whether it's worth it.
-- The learn screen won't learn the D-pad or OK, because they steer its top buttons.
+## Combos
+Two buttons held together can run an action too. That is a separate list in Setup, CONTROLS, COMBOS and has its own page: [combos.md](combos.md). RESET ALL REMAPS and the reset_remap adb command remove the combos as well.
 
-## Combos (2.9)
+## Home in advanced remap (experimental)
 
-Two buttons held together can run an action too. That is a separate list in Setup, REMAP, COMBOS and has its own page: [combos.md](combos.md). RESET ALL REMAPS and the reset_remap adb command remove the combos as well.
+Android normally keeps the Home button for itself. On some boxes the overlay service may still see it. Visor lets you find out and, if it does, remap it.
 
-## Home in advanced remap (2.17, experimental)
+Setup, CONTROLS, ADVANCED, ADVANCED REMAP has:
 
-Until 2.16 this page said Home is handled by the system before any app sees it. That was not proven. The notes above say the accessibility key filter runs before the later step where the system keeps Home for itself, so the overlay service may well see Home. Nobody has checked on this box, and the code cannot know. So 2.17 lets you find out and, if the service sees it, remap it.
-
-Setup, REMAP, ADVANCED REMAP has two new rows:
-
-- **HOME KEY CHECK.** With the overlay service on, press Home on the remote and open this screen again. It says the service saw Home N times and when, or that it has not seen it. LEARN A BUTTON also reports Home when the service sees it, like any other button. If it stays empty, the box keeps Home from the service and Home stays as it is.
+- **HOME KEY CHECK** (the HOME KEY line in INPUT LAB). With the overlay service on, press Home on the remote and open this screen again. It says the service saw Home N times and when, or that it has not seen it. LEARN A BUTTON also reports Home when the service sees it, like any other button. If it stays empty, the box keeps Home from the service and Home stays as it is.
 - **REMAP HOME.** Only works once the service has seen Home. Turning it on shows a last warning that you must hold for 5 seconds. Then the Home button appears in the advanced list. Default: not remapped.
 
 Guards:

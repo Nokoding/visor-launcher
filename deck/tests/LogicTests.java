@@ -98,6 +98,94 @@ public final class LogicTests {
         Guards27.run();
         Tests28.run();
         Tests29.run();
+        Tests223.run();
+        Tests224.run();
+        Tests225.run();
+        Tests225B.run();
+        try { Tests226.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests226 " + e); e.printStackTrace(); }
+        Tests227.run();
+        Tests228.run();
+        Tests229.run();
+        Tests230.run();
+        Tests263.run();   // 2.63 play on TV
+        Tests265.run();   // 2.65 TV STEPS
+        Tests262.run();   // 2.62 mouse and keyboard
+        Tests261.run();   // 2.61 iPhone alerts
+        Tests264.run();   // 2.64 iPhone and iPad alerts
+        Tests259.run();   // 2.59 night light
+        Tests231Dim.run();   // 2.31 software dim
+        Tests231T.run();     // 2.31 transition timing
+        Tests232A.run();     // 2.32 dream exit
+        Tests232B.run();     // 2.32 note decision and the screensaver scene
+        Tests232C.run();     // 2.32 audit fixes
+        Tests233B.run();     // 2.33 cross fade pure parts
+        try { Tests233C.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests233C " + e); e.printStackTrace(); }   // 2.33 cross fade wiring
+        try { Tests233A.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests233A " + e); e.printStackTrace(); }   // 2.33 tab strip wrap
+        Tests234A.run();     // 2.34 flyout arrow geometry
+        try { Tests234B.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests234B " + e); e.printStackTrace(); }   // 2.34 flyout arrow timing and wiring
+        Tests235A.run();     // 2.35 close all, radios, low battery
+        try { Tests235B.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests235B " + e); e.printStackTrace(); }   // 2.35 control center layout and wiring
+        try { Tests236A.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests236A " + e); e.printStackTrace(); }   // 2.36 Setup tree, update ping, adb reconnect
+        try { Tests237A.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests237A " + e); e.printStackTrace(); }   // 2.37 dials, meters, flyout
+        try { Tests238A.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests238A " + e); e.printStackTrace(); }   // 2.38 voice reply
+        try { Tests238B.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests238B " + e); e.printStackTrace(); }   // 2.38 DISCORD style and wiring
+        try { Tests239A.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests239A " + e); e.printStackTrace(); }   // 2.39 grabbing the boxes
+        try { Tests240A.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests240A " + e); e.printStackTrace(); }   // 2.40 sound packs, rollback, safe menu
+        try { Tests240B.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests240B " + e); e.printStackTrace(); }   // 2.40 flyout only and wiring
+        try { Tests241A.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests241A " + e); e.printStackTrace(); }   // 2.41 the tutorial button step
+        try { Tests242A.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests242A " + e); e.printStackTrace(); }   // 2.42 smart sound pack import
+        try { Tests243.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests243 " + e); e.printStackTrace(); }   // 2.43
+ Tests2432.run();
+        try { Tests244.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests244 " + e); e.printStackTrace(); }   // 2.44 AirPlay
+        try { Tests245.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests245 " + e); e.printStackTrace(); }   // 2.45 Miracast
+        try { Tests246.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests246 " + e); e.printStackTrace(); }   // 2.46 the AirPlay code, rotation, the control center section
+        try { Tests247Dim.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests247Dim " + e); e.printStackTrace(); }   // 2.47 no bright flash
+        try { Tests247Cc.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests247Cc " + e); e.printStackTrace(); }   // 2.47 one control center
+        try { Tests247Notes.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests247Notes " + e); e.printStackTrace(); }   // 2.47 the flyout in the list
+        try { Tests247Wifi.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests247Wifi " + e); e.printStackTrace(); }   // 2.47 the network list
+        try { Tests247Bt.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests247Bt " + e); e.printStackTrace(); }   // 2.47 the Bluetooth tile
+        try { Tests247Lab.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests247Lab " + e); e.printStackTrace(); }   // 2.47 ADB LAB
+        try { Tests248.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests248 " + e); e.printStackTrace(); }   // 2.48 motion undim
+        try { Tests249.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests249 " + e); e.printStackTrace(); }   // 2.49 the music screen
+        try { Tests250.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests250 " + e); e.printStackTrace(); }   // 2.50 a zip from the phone
+        try { Tests267.run(); } catch (Throwable e) { fail++; System.out.println("  FAIL: Tests267 " + e); e.printStackTrace(); }   // 2.67 cancel, stop, text focus
+        try { Tests268.run(); } catch (Throwable e) { fail++; System.out.println("  FAIL: Tests268 " + e); e.printStackTrace(); }   // 2.67 public: one release, three apps
+        try { Tests266.run(); } catch (Throwable e) { fail++; System.out.println("  FAIL: Tests266 " + e); e.printStackTrace(); }   // 2.66 packs from zips
+        try { Tests252.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests252 " + e); e.printStackTrace(); }   // 2.52 cast check and picture timing
+        try { Tests253.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests253 " + e); e.printStackTrace(); }   // 2.53 one tap for the phone's ADB terminal
+        try {   // the same two ends together, when the phone's sources are there
+            java.lang.reflect.Method m = Class.forName("com.nokoding.deck.Tests253Link").getDeclaredMethod("run");
+            m.invoke(null);
+        } catch (ClassNotFoundException skipped) {
+            System.out.println("  (Tests253Link skipped)");
+        } catch (Exception e) { fail++; System.out.println("  FAIL: Tests253Link " + e); e.printStackTrace(); }
+        try { Tests254.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests254 " + e); e.printStackTrace(); }   // 2.54 phone music
+        try { Tests255.run(); Tests256.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests255 " + e); e.printStackTrace(); }   // 2.55 PC Spotify
+        try { Tests258.run(); } catch (Throwable e) { fail++; System.out.println("  FAIL: Tests258 " + e); e.printStackTrace(); }
+        try { Tests257.run(); } catch (Exception e) { fail++; System.out.println("  FAIL: Tests257 " + e); e.printStackTrace(); }
+        for (String half : new String[]{"run", "after"}) {   // only when Visor Link 1.9 sources are there
+            try {
+                java.lang.reflect.Method m = Class.forName("com.nokoding.deck.Tests257Link").getDeclaredMethod(half);
+                m.setAccessible(true);
+                m.invoke(null);
+            } catch (ClassNotFoundException e) {
+                System.out.println("  (Tests257Link skipped)");
+            } catch (Exception e) { fail++; System.out.println("  FAIL: Tests257Link " + e); e.printStackTrace(); }
+        }
+        try {
+            java.lang.reflect.Method m = Class.forName("com.nokoding.deck.Tests255Link").getDeclaredMethod("run");
+            m.setAccessible(true);
+            m.invoke(null);
+        } catch (ClassNotFoundException e) {
+            System.out.println("  (Tests255Link skipped)");
+        } catch (Exception e) { fail++; System.out.println("  FAIL: Tests255Link " + e); e.printStackTrace(); }
+        try {   // only when Visor Link 1.7 sources are there
+            java.lang.reflect.Method m = Class.forName("com.nokoding.deck.Tests254Link").getDeclaredMethod("run");
+            m.setAccessible(true);
+            m.invoke(null);
+        } catch (ClassNotFoundException e) {
+            System.out.println("  (Tests254Link skipped)");
+        } catch (Exception e) { fail++; System.out.println("  FAIL: Tests254Link " + e); e.printStackTrace(); }
         System.out.println();
         System.out.println("RESULT: " + pass + " passed, " + fail + " failed");
         if (fail > 0) System.exit(1);
@@ -321,8 +409,8 @@ public final class LogicTests {
         check(Math.abs(j.volume[SoundMap.MOVE] - 0.6f) < 1e-6 && j.volume[SoundMap.ERROR] == 1f && j.volume[SoundMap.SELECT] == 0f, "volumes parsed and clamped to 0..1");
         SoundMap bad = SoundMap.resolve("p", files, "{not json");
         check("move.wav".equals(bad.file[SoundMap.MOVE]) && "p".equals(bad.name), "broken pack.json is ignored, names still work");
-        check(SoundMap.EVENTS.length == 17 && SoundMap.index("pack_loaded") == 12 && SoundMap.index("test_complete") == SoundMap.TEST_COMPLETE
-                && SoundMap.index("type_tick") == SoundMap.TYPE_TICK && SoundMap.index("flyout_close") == 16, "17 events (2.2 adds test_complete, 2.3 type_tick, flyout_open, flyout_close)");
+        check(SoundMap.EVENTS.length == 22 && SoundMap.index("pack_loaded") == 12 && SoundMap.index("test_complete") == SoundMap.TEST_COMPLETE
+                && SoundMap.index("type_tick") == SoundMap.TYPE_TICK && SoundMap.index("flyout_close") == 16, "22 events (2.2 adds test_complete, 2.3 type_tick, flyout_open, flyout_close, 2.23 note, 2.38 listen_start, listen_stop, 2.40 slider_up, slider_down)");
         check(SoundMap.BUILTIN_VOL.length == SoundMap.EVENTS.length, "a built in volume for every event");
     }
 
@@ -1876,7 +1964,9 @@ public final class LogicTests {
                 && PsGate.decide(PsGate.DPAD_CENTER, true, false, TV, DECK, pass, true, null, true) == PsGate.OK
                 && PsGate.decide(PsGate.BUTTON_A, false, true, TV, DECK, pass, true, null, true) == PsGate.SWALLOW, "A and OK select once, holding does not repeat");
         check(PsGate.decide(PsGate.BUTTON_START, true, true, TV, DECK, pass, true, null, true) == PsGate.SETUP, "Start opens Visor's Setup");
-        check(PsGate.decide(PsGate.BUTTON_X, true, true, TV, DECK, pass, true, null, true) == PsGate.SWALLOW
+        check(PsGate.decide(PsGate.BUTTON_X, true, true, TV, DECK, pass, true, null, true) == PsGate.NOTE_DELETE
+                && PsGate.decide(PsGate.BUTTON_X, false, true, TV, DECK, pass, true, null, true) == PsGate.SWALLOW, "2.23: Square asks to delete a note, holding does not repeat");
+        check(PsGate.decide(PsGate.BUTTON_Y, true, true, TV, DECK, pass, true, null, true) == PsGate.SWALLOW
                 && PsGate.decide(PsGate.BUTTON_R2, true, true, TV, DECK, pass, true, null, true) == PsGate.SWALLOW, "other gamepad buttons are eaten while the menu is open");
         check(PsGate.decide(PsGate.VOLUME_UP, true, false, TV, DECK, pass, true, null, true) == PsGate.PASS
                 && PsGate.decide(PsGate.POWER, true, false, TV, DECK, pass, true, null, true) == PsGate.PASS
@@ -2641,7 +2731,6 @@ public final class LogicTests {
         check(RowHelp.of("settings", null) == null, "null is safe");
         check(RowHelp.of("install", "ZIP  mypack.zip").equals(RowHelp.raw("install:ZIP  *")), "a ZIP row finds the zip sentence");
         check(RowHelp.of("install", "PACK  Retro").equals(RowHelp.raw("install:PACK  *")), "a PACK row finds the pack sentence");
-        check(RowHelp.of("settings", "PS OVERLAY: ON").equals(RowHelp.raw("PS OVERLAY: *")), "the PS OVERLAY status row finds its sentence for every state");
         check(RowHelp.of("psapps", "SOME APP  // GAME  // CHANGED").equals(RowHelp.raw("psapps:*")), "a PS BUTTON APPS app row finds the app sentence");
         check(RowHelp.of("psapps", "DEFAULT").equals(RowHelp.raw("psapps:DEFAULT")), "kind first: DEFAULT in PS BUTTON APPS");
         check(RowHelp.of("pscmds", "NOW") != null && !RowHelp.of("pscmds", "NOW").equals(RowHelp.of("homecmds", "NOW")), "NOW means different things in the two command screens");
@@ -2650,7 +2739,7 @@ public final class LogicTests {
         check(RowHelp.of("test", "wheel_hum (1.5 s demo)") != null, "the demo row, whose label is mixed case in the source, is found");
         check(RowHelp.of("settings", "ANIM.SCREEN.TOAST") != null, "per screen switches share a sentence");
         // tabs
-        String[] tabs = {"LOOK", "MOTION", "ANIMATIONS", "SOUND", "PAD", "APPS", "SYSTEM", "REMAP", "SOUNDS", "HAPTICS"};
+        String[] tabs = {"CONTROLS", "APPS AND GAMES", "SYSTEM", "SOUNDS", "HAPTICS"};
         boolean tabsOk = true;
         for (String t : tabs) tabsOk &= RowHelp.tab(t) != null;
         check(tabsOk && RowHelp.tab("NOPE") == null, "every tab on a tab strip has a sentence");
@@ -2808,7 +2897,7 @@ public final class LogicTests {
 
     static void remapActions() {
         section("2.6 remap: actions");
-        check(RemapAction.COUNT == 31, "31 actions: 25 real ones (2.16 added EXIT GAME and TOGGLE PERFORMANCE MODE) and 6 inside Visor only");
+        check(RemapAction.COUNT == 34, "34 actions: 28 real ones (2.16 added EXIT GAME and TOGGLE PERFORMANCE MODE, 2.31 added BRIGHTNESS UP, BRIGHTNESS DOWN and NIGHT LIGHT TOGGLE) and 6 inside Visor only");
         HashSet<String> ids = new HashSet<>(), names = new HashSet<>();
         boolean ok = true, helpOk = true;
         for (int a = 0; a < RemapAction.COUNT; a++) {
@@ -2826,15 +2915,15 @@ public final class LogicTests {
         for (String n : need) spec &= names.contains(n);
         check(spec, "every action the spec lists is there by that name");
         int[] std = RemapAction.picker(false, true);
-        check(std[0] == RemapAction.DEFAULT && std.length == 25, "a standard button gets DEFAULT first and the 25 real actions");
+        check(std[0] == RemapAction.DEFAULT && std.length == 28, "a standard button gets DEFAULT first and the 28 real actions");
         boolean noKeys = true;
         for (int a : std) noKeys &= !RemapAction.deckKey(a);
         check(noKeys, "the inside Visor actions are not offered for a standard button");
-        check(RemapAction.picker(true, true).length == 31, "a navigation button also gets the six inside Visor actions");
+        check(RemapAction.picker(true, true).length == 34, "a navigation button also gets the six inside Visor actions");
         int[] noInputs = RemapAction.picker(false, false);
         boolean hidden = true;
         for (int a : noInputs) hidden &= a != RemapAction.INPUT_PICKER;
-        check(hidden && noInputs.length == 24, "OPEN INPUT PICKER is hidden when the box lists no inputs");
+        check(hidden && noInputs.length == 27, "OPEN INPUT PICKER is hidden when the box lists no inputs");
         check(RemapAction.deckKeyCode(RemapAction.KEY_UP) == 19 && RemapAction.deckKeyCode(RemapAction.KEY_DOWN) == 20 && RemapAction.deckKeyCode(RemapAction.KEY_LEFT) == 21
                 && RemapAction.deckKeyCode(RemapAction.KEY_RIGHT) == 22 && RemapAction.deckKeyCode(RemapAction.KEY_OK) == 23 && RemapAction.deckKeyCode(RemapAction.KEY_BACK) == 4
                 && RemapAction.deckKeyCode(RemapAction.HOME) == 0, "inside Visor actions map to the key codes Visor reads");
@@ -3363,6 +3452,6 @@ public final class LogicTests {
         check(rows, "every fixed remap row has a sentence");
         check(RowHelp.of("remapkey", "SHORT PRESS") != null && !RowHelp.of("remapkey", "SHORT PRESS").equals(RowHelp.of("remapkey", "LONG PRESS")) && RowHelp.of("remapapp", "ANY APP") != null, "the key page and the app picker");
         check(RowHelp.covers("remapkey") && RowHelp.covers("remapact") && RowHelp.covers("remapapp") && RowHelp.covers("remapadv"), "the four new panel kinds show help");
-        check(RowHelp.tab("REMAP") != null, "the REMAP tab has a sentence");
+        check(RowHelp.tab("CONTROLS") != null, "the tab with the remaps has a sentence");
     }
 }

@@ -1,6 +1,6 @@
 # Stick volume
 
-New in 2.10. Hold a controller key and spin the right thumbstick round its rim, like the wheel dial, and the volume goes up or down. It does the same job as [touchpad volume](touchpad-volume.md) for controllers or boxes where the touchpad does not reach Visor. Setup, PAD.
+New in 2.10. Hold a controller key and spin the right thumbstick round its rim, like the wheel dial, and the volume goes up or down. It does the same job as [touchpad volume](touchpad-volume.md) for controllers or boxes where the touchpad does not reach Visor. Setup, CONTROLS.
 
 ## Settings
 
@@ -20,8 +20,7 @@ New in 2.10. Hold a controller key and spin the right thumbstick round its rim, 
 - It can use the same hold key as touchpad volume. Then both work at once.
 - Inside Visor it works with nothing else turned on. Over other apps it needs the overlay service (the same one adb step as the PS menu, see [ps-menu.md](ps-menu.md)). On Android 14 the service asks Android for joystick events only while the hold key is down, so a game keeps its sticks the rest of the time.
 
-## Why it acted like a toggle, and the fix (2.11)
-
+## Why it acted like a toggle, and the fix
 Over other apps the service has to ask Android for joystick events while the key is held. In the Android 14 source (AccessibilityInputFilter), a change in which motion sources a service wants rebuilds Android's input filter and resets its stream state, and the key release that follows can then go straight to the app and never reach the service. The service never saw the release, so the key stayed "held" until the next press, which looked like a toggle.
 
 Three things fix it. The service keeps a placeholder motion source (a trackball, which no game pad produces) asked for all the time while stick or touchpad volume is on, so the set of features does not change when the key goes down and only the joystick part is added and removed. The key is tracked by a small class (HoldKey) that counts as let go when a release was lost: 20 seconds with no key event and no stick movement. And the key is now tracked before any screen can use the key, and let go when Visor pauses. None of this has run on the TV, so whether it fixes the box is the thing to check: hold the key, spin, let go, and the stick should go straight back to the wheel or the game.

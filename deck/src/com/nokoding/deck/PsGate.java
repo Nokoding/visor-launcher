@@ -32,11 +32,13 @@ final class PsGate {
             BUTTON_A = 96, BUTTON_B = 97, BUTTON_C = 98, BUTTON_X = 99, BUTTON_Y = 100, BUTTON_Z = 101,
             BUTTON_L1 = 102, BUTTON_R1 = 103, BUTTON_L2 = 104, BUTTON_R2 = 105, BUTTON_THUMBL = 106,
             BUTTON_THUMBR = 107, BUTTON_START = 108, BUTTON_SELECT = 109, BUTTON_MODE = 110, ESCAPE = 111,
-            NUMPAD_ENTER = 160, VOLUME_MUTE = 164;
+            NUMPAD_ENTER = 160, VOLUME_MUTE = 164,
+            PAGE_UP = 92, PAGE_DOWN = 93, CHANNEL_UP = 166, CHANNEL_DOWN = 167;   // 2.24
 
     /** Results. Everything but PASS and CLOSE_PASS consumes the key. */
     static final int PASS = 0, OPEN = 1, CLOSE = 2, CLOSE_PASS = 3, SWALLOW = 4,
-            MOVE_UP = 5, MOVE_DOWN = 6, LEFT = 7, RIGHT = 8, OK = 9, SETUP = 10, TAB_PREV = 11, TAB_NEXT = 12;
+            MOVE_UP = 5, MOVE_DOWN = 6, LEFT = 7, RIGHT = 8, OK = 9, SETUP = 10, TAB_PREV = 11, TAB_NEXT = 12,
+            NOTE_DELETE = 13;   // 2.23: Square deletes the note in focus on the NOTIFICATIONS section
 
     static boolean consumes(int action) { return action != PASS && action != CLOSE_PASS; }
 
@@ -66,7 +68,10 @@ final class PsGate {
                 case DPAD_RIGHT: return RIGHT;
                 case DPAD_CENTER: case ENTER: case NUMPAD_ENTER: case BUTTON_A: return first ? OK : SWALLOW;
                 case MENU: case BUTTON_START: return first ? SETUP : SWALLOW;
-                case BUTTON_C: case BUTTON_X: case BUTTON_Y: case BUTTON_Z: case BUTTON_L2: case BUTTON_R2:
+                case PAGE_UP: case CHANNEL_UP: return gamepad ? PASS : TAB_PREV;   // 2.24: a remote switches the control center section
+                case PAGE_DOWN: case CHANNEL_DOWN: return gamepad ? PASS : TAB_NEXT;
+                case BUTTON_X: return first ? NOTE_DELETE : SWALLOW;
+                case BUTTON_C: case BUTTON_Y: case BUTTON_Z: case BUTTON_L2: case BUTTON_R2:
                 case BUTTON_THUMBL: case BUTTON_THUMBR: case BUTTON_SELECT:
                     return SWALLOW;
                 default:
@@ -90,6 +95,12 @@ final class PsGate {
     volatile boolean capture = true;
     boolean menuOpen;
     String fg, bypass;
+    /**
+     * 2.46: the casting mirror screen is in front. It is Deck's package but not Deck's home, and it raises no window
+     * event Deck keeps, so fg still names the app from before. The PS button opens the menu there.
+     */
+    boolean cast;
+    static final String CAST_SCREEN = "deck.cast";
 
     PsGate(String self) { this.self = self; }
 
@@ -107,7 +118,7 @@ final class PsGate {
         }
         boolean first = repeat == 0;
         if (!first && !(known && eaten[code])) return PASS;   // its first down went to the app
-        int a = decide(code, first, gamepad, fg, self, pass, menuOpen, bypass, capture);
+        int a = decide(code, first, gamepad, cast ? CAST_SCREEN : fg, self, pass, menuOpen, bypass, capture);
         if (!first && !menuOpen) a = SWALLOW;                  // repeats of a press Deck took
         if (consumes(a) && known) eaten[code] = true;
         if (first && code == BUTTON_MODE && consumes(a)) kill.press(now);

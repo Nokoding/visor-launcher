@@ -23,5 +23,5 @@ final class GyroIntro {
     /** The two lines the gyro test shows in place of its usual first line while the intro is open. */
     static final String[] LINES = {
             "WELCOME. YOUR CONTROLLER HAS MOTION SENSORS. TILT AND TURN IT AND WATCH THE MODEL FOLLOW.",
-            "ON THE HOME SCREEN THEY CAN SWAY THE SCENE. SETUP, MOTION, GYRO SWAY. A RECENTERS. EXIT WHEN DONE."};
+            "ON THE HOME SCREEN THEY CAN SWAY THE SCENE. SETUP → CONTROLS → GYRO SWAY. A RECENTERS. EXIT WHEN DONE."};
 }

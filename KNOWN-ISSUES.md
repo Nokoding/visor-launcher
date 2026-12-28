@@ -1,32 +1,38 @@
 # Known issues and what is not verified
 
-Visor Launcher is a public beta. Almost every feature was written and tested on a computer (about 5,000 automatic checks on the logic), and then tried on one onn. Full HD Streaming Device (Android 14, 1.4 GB RAM) with one DualSense controller. Nothing has been tried on other boxes. If it works or fails on yours, please open an issue.
+Visor has automatic tests for its logic (about 89,000 checks on a computer). On real hardware it was tried on one onn. Full HD Streaming Device (Android 14, 1.4 GB RAM) with a DualSense, with an iPad Air and with one Android phone, mostly with earlier builds. The 2.67 release build itself has had little testing on a device. Other boxes, TVs, controllers and phones are unknown, including Fire TV and Nvidia Shield. If something works or fails on yours, please open an issue.
 
-## Worked on the one test box
+## Seen working on the test box
 
-- Opening the control center (the PS style menu) with the PS button over a game.
-- Stick volume (hold a key and spin the right stick).
-- The tutorial pages and the gamepad test basics.
+- The control center (PS style menu) with the PS button over a game.
+- Stick volume.
+- AirPlay mirroring from an iPad, and a Windows screen over Miracast (smooth at 720P).
+- The iPhone and iPad alerts over Bluetooth.
+- The phone or iPad as a mouse and keyboard, with an earlier build. The gyro pointer was right only upright there; the fix for other directions is new.
+- Playing a video file from the phone or iPad on the TV, with an earlier build. MX Player and Nova worked, VLC stayed black; the fix for VLC is new.
 
 ## Found not to work on the test box
 
-- The "DISPLAY" and "GAME MODE" game profile methods are refused by the box. It hides the Android calls they need. Use the PHONE HELPER method, which runs the display commands from your phone with adb.
-- Performance mode closes background apps, but a visible change in free memory was not seen. Android restarts some apps and the box may have little running in the background. The feature now shows free memory before and after so you can judge it.
+- The DISPLAY and GAME MODE game profile methods are refused by the box. Use PHONE HELPER, or set up ADB on the TV.
+- Performance mode closes background apps, but no clear change in free memory was seen.
+- Some night light methods turned the picture nearly black. Setup has other methods, and the SAFE MENU has NORMAL COLORS.
 
-## Written but not tried on a real TV yet
+## Little or no testing on a real device
 
-- Whether the accessibility service ever sees the Home key (HOME KEY CHECK in ADVANCED REMAP tells you). Remapping Home only works if it does.
-- Whether the rumble check, SKIP NEXT and hold B in the gamepad test behave well with your controller.
-- The theme editor sliders with the D-pad and the stick, and the live preview speed.
-- The 3D controller models in the gyro test: how smoothly the FULL setting draws on a 1.4 GB box (111,676 and 43,119 triangles, drawn in batches of 10,000). The default is LIGHT (12,000 triangles). The DualSense model's author says it is not from exact blueprints, so it is close but not exact. A painter's-algorithm drawing may show a wrong face order at some angles.
-- The gyro welcome on first launch only appears if the box reports the controller's gyroscope to the app (Android 12 or newer).
-- Video wallpapers (experimental): memory use, smoothness and start time on a 1.4 GB box. Try a short, small file first.
-- The helper scripts in deck/tools against a real TV (they were run against a fake adb).
-- Other boxes and TVs, including Fire TV and Nvidia Shield: unknown. Do not assume they work.
-- Wallpaper, icon, sound and theme packs: file reading and size limits are tested on a computer, not every pack you can make.
+- The updater: install, restart and roll back.
+- Much of Visor Link with the TV: Cancel and Stop for play on TV, the keyboard that opens by itself, ADB pairing from the phone or iPad, the built in browser, packs, the one tap TV steps, Spotify.
+- Many AirPlay options, AirPlay video, and Miracast on any PC but the one tried.
+- Voice reply, the TV wake timing and the transitions.
+- Remapping Home. It only works if your box lets the overlay service see the key.
+- The FULL 3D controller model on a small box. LIGHT is the default.
+- Video wallpapers (experimental), and large packs.
+- The helper scripts in `deck/tools` on a real TV.
 
 ## Limits by design
 
-- No INTERNET permission, so no online features. Packs, wallpapers and themes get on the TV with adb from a phone or computer.
-- Android gives an app no way to press another button for you, so a remap can only run an action.
-- Home is handled by the system. Android may still open the stock home screen, see the FAQ.
+- The phone link is plain HTTP on your home network (mouse and keyboard and the ADB terminal are encrypted). Use it only on a network you trust.
+- Android lets no app press another app's buttons, so a remap can only run an action.
+- Home belongs to the system. Android may still open the stock home screen, see the [FAQ](docs/faq.md).
+- The AirPlay receiver is built for 32 bit ARM. Apps that protect their video (DRM) will not show over AirPlay.
+- AirPlay and Spotify rely on behaviour those companies can change at any time.
+- A free Apple ID lets the iPhone and iPad app run for 7 days before it needs a refresh.

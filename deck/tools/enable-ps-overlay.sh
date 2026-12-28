@@ -97,6 +97,10 @@ if [ "$MODE" = status ]; then
 fi
 
 if [ "$MODE" = on ]; then
+  # 2.22: Android 13 and newer refuse accessibility services for apps that were not installed from a store
+  # ("Restricted settings"). Some boxes log "disallowed by device admin policy" and switch the service off
+  # again. This is the same switch as App info > menu > Allow restricted settings. Harmless where it is not needed.
+  sh_tv appops set com.nokoding.deck ACCESS_RESTRICTED_SETTINGS allow >/dev/null 2>&1 || true
   if has_deck "$CUR"; then
     echo "Visor is already listed, keeping the list as it is"
     NEW="$CUR"
@@ -107,7 +111,7 @@ if [ "$MODE" = on ]; then
   fi
   sh_tv settings put secure accessibility_enabled 1 >/dev/null
   CHECK=$(clean "$(read_list)")
-  [ "$CHECK" = "$NEW" ] || die "the TV did not keep the new list (it reads: ${CHECK:-empty})"
+  [ "$CHECK" = "$NEW" ] || die "the TV did not keep the new list (it reads: ${CHECK:-empty}). If the TV log says 'disallowed by device admin policy', see docs/adb-commands.md, PS overlay"
   echo "done. Open Visor, Setup > PAD > PS OVERLAY should say ON. Press PS once on the home screen to check the box delivers it."
   exit 0
 fi

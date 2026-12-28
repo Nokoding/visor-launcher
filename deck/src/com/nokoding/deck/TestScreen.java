@@ -116,6 +116,12 @@ abstract class TestScreen extends View {
     /** 2.17: true where holding B (Circle) for 1.5 s leaves the screen (the Gamepad test). */
     boolean holdBExits() { return false; }
 
+    /** 2.41: true while the screen uses the D-pad, OK and the sticks itself, so the top chips do not take them. */
+    boolean ownsDpad() { return false; }
+
+    /** 2.41: the remote's Back on a screen with its own levels. @return true if it went up a level instead of leaving */
+    boolean backUsed() { return false; }
+
     /** 2.17: where the exit ring is drawn, design px. Centre of the screen by default. */
     void holdAnchor(float[] out) { out[0] = 960; out[1] = 540; }
 
@@ -154,7 +160,7 @@ abstract class TestScreen extends View {
         } else {
             // the remote, a keyboard or anything that is not the tested controller
             if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) {
-                if (!down) exit(null);
+                if (!down && !backUsed()) exit(null);
             } else if (first && (navDpad(code, false) || navOk(code))) {
                 // the chips used this key
             } else {
@@ -167,7 +173,7 @@ abstract class TestScreen extends View {
 
     /** OK or Enter presses the focused chip. */
     private boolean navOk(int code) {
-        if (!nav.active()) return false;
+        if (ownsDpad() || !nav.active()) return false;
         if (code != KeyEvent.KEYCODE_DPAD_CENTER && code != KeyEvent.KEYCODE_ENTER && code != KeyEvent.KEYCODE_NUMPAD_ENTER) return false;
         chipClicked(nav.activate());
         return true;
@@ -177,7 +183,7 @@ abstract class TestScreen extends View {
     private boolean navDpad(int code, boolean fromPad) {
         int dx = code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : (code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0);
         int dy = code == KeyEvent.KEYCODE_DPAD_UP ? -1 : (code == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : 0);
-        if (dx == 0 && dy == 0) return false;
+        if (ownsDpad() || (dx == 0 && dy == 0)) return false;
         boolean used = nav.key(dx, dy, fromPad, SystemClock.uptimeMillis());
         if (used) host.testFx(SoundMap.MOVE);
         return used;
@@ -186,7 +192,7 @@ abstract class TestScreen extends View {
     /** Joystick and hat events: the subclass first (it counts buttons), then the navigator stick and the hat. */
     final void joystick(MotionEvent e) {
         motion(e);
-        if (exiting || deviceId < 0 || !InputMode.has(e.getSource(), InputMode.SRC_JOYSTICK)) return;
+        if (exiting || ownsDpad() || deviceId < 0 || !InputMode.has(e.getSource(), InputMode.SRC_JOYSTICK)) return;
         InputDevice d = e.getDevice();
         if (d == null || d.getId() != deviceId) return;
         float x, y;

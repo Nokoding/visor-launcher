@@ -3,10 +3,12 @@ package com.nokoding.deck;
 import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.hardware.input.InputManager;
-import android.os.Build;
-import android.view.InputDevice;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.provider.Settings;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -41,6 +43,8 @@ final class CcHost implements QuickMenu.Host {
         void startThenClose(Runnable r);
         void setup();
         void close();
+        /** 2.47: asks for a network's password on Deck's own screen, which has the keyboard. */
+        void wifiPassword(String ssid, String type);
         /** Inside a live Deck window, where Deck's own state can be changed. */
         boolean live();
         boolean liveOn(String id);
@@ -88,15 +92,7 @@ final class CcHost implements QuickMenu.Host {
 
     void saveProtect(Set<String> s) { p().edit().putString(PREF_PROTECT, TaskList.saveProtect(s)).apply(); }
 
-    private String homePkg() {
-        try {
-            android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME);
-            android.content.pm.ResolveInfo ri = env.ctx().getPackageManager().resolveActivity(i, 0);
-            return ri == null || ri.activityInfo == null ? null : ri.activityInfo.packageName;
-        } catch (Throwable t) {
-            return null;
-        }
-    }
+    private String homePkg() { return Closer.homePkg(env.ctx()); }
 
     // ---------------------------------------------------------------- Host
 
@@ -117,41 +113,82 @@ final class CcHost implements QuickMenu.Host {
         return TaskSource.recent(env.ctx(), env.store(), fg, protect, 8);
     }
 
+    @Override public CastState ccCast() { return CastState.NOW.on ? CastState.NOW : null; }
+
+    private static String overKey(String id) {
+        return CcModel.CAST_WIDTH.equals(id) ? AirConfig.P_OVER_W : CcModel.CAST_HEIGHT.equals(id) ? AirConfig.P_OVER_H : AirConfig.P_OVER;
+    }
+
+    @Override public int ccRange(String id) { return AirMath.clampOver(p().getInt(overKey(id), AirMath.OVER_NORMAL)); }
+
+    @Override public void ccRange(String id, int value) {
+        p().edit().putInt(overKey(id), AirMath.clampOver(value)).apply();
+        AirControl.picture(env.ctx(), p());
+    }
+
+    /** 2.46: the buttons of the cast section. */
+    private String castAct(String id) {
+        SharedPreferences p = p();
+        if (CcModel.CAST_FIT.equals(id)) {
+            int next = (AirControl.fit(p) + 1) % AirConfig.FIT_NAMES.length;
+            p.edit().putInt(AirConfig.P_FIT, next).apply();
+            AirControl.picture(env.ctx(), p);
+            return "PICTURE FIT " + AirConfig.FIT_NAMES[next];
+        }
+        if (CcModel.CAST_RESET.equals(id)) {
+            p.edit().remove(AirConfig.P_OVER).remove(AirConfig.P_OVER_W).remove(AirConfig.P_OVER_H).apply();
+            AirControl.picture(env.ctx(), p);
+            return "OVERSCAN RESET";
+        }
+        if (CcModel.CAST_END.equals(id)) {
+            AirControl.event(env.ctx(), AirControl.EVENT_END, null);
+            return "DISCONNECTING";
+        }
+        return null;
+    }
+
     @Override public boolean ccOn(String id) {
         SharedPreferences p = p();
         switch (id) {
-            case "d.reduce": return p.getBoolean("reduce", false);
-            case "c.gyro": return p.getBoolean("gyro", true);
-            case "c.remap": return RemapPrefs.master(p);
             case "d.perf": return PerfRunner.mode(p) != PerfMode.OFF;
-            case "s.ui": return !p.getBoolean("mute", false);
-            default: return env.live() && env.liveOn(id);
+            case "d.airplay": return AirControl.tileOn(p);
+            case "q.nightlight": return DimHub.get(env.ctx()).nightOn();
+            case "n.dnd": return hub().dndOn();
+            case "q.wifi": return radioState(env.ctx(), RadioPlan.WIFI) == RadioPlan.ON;
+            case "q.bt": return radioState(env.ctx(), RadioPlan.BLUETOOTH) == RadioPlan.ON;
+            default: return false;
         }
     }
 
     @Override public String ccText(String id) {
         switch (id) {
-            case "d.ram": return TaskSource.ramText(env.ctx());
-            case "c.battery": return batteryText();
+            case "q.battery": return batteryCached();
+            case CcModel.CAST_WHO: return CastState.NOW.size();
+            case CcModel.CAST_FIT: return CastState.NOW.fitText(AirControl.fit(p()));
             case "y.launcher": return launcherText();
+            case "q.nightlight": { DimHub h = DimHub.get(env.ctx()); return h.nightOn() ? h.cfg.warmK + "K" : null; }
             case "d.profile": return env.profileText();
+            case "n.header": {
+                int u = hub().store.unread(), n = hub().store.list.size();
+                return n == 0 ? "NONE" : (u > 0 ? u + " NEW" : n + (n == 1 ? " NOTE" : " NOTES"));
+            }
             case "a.header": {
                 return SysUsage.granted(env.ctx()) ? "" : "NEEDS USAGE ACCESS, SEE DOCS";
             }
-            default: return env.live() ? env.liveText(id) : null;
+            case "q.wifi": return wifiText();
+            case "q.bt": return btText();
+            default: return null;
         }
-    }
-
-    private boolean prefTile(String id) {
-        return id.equals("d.reduce") || id.equals("c.gyro") || id.equals("c.remap") || id.equals("s.ui");
     }
 
     @Override public boolean ccEnabled(String id) {
         switch (id) {
-            case "c.mode": case "c.rumble": case "c.leds": case "s.pack": case "d.saver":
+            case "d.saver":
                 return env.live();
-            case "a.closeall":
-                return SysUsage.granted(env.ctx());
+            case "q.bright": case "q.nightlight":
+                return DimHub.get(env.ctx()).canDraw();
+            case "n.clear":
+                return !hub().store.list.isEmpty();
             case "q.exitgame":
                 return PerfRunner.exitTarget(env.ctx(), p(), env.foreground()) != null;
             default:
@@ -161,27 +198,29 @@ final class CcHost implements QuickMenu.Host {
 
     @Override public boolean ccService() { return env.service(); }
 
+    @Override public boolean ccShows(String id) {
+        // 2.44, CAST since 2.45: only there when a receiver is set to CONTROL CENTER TOGGLE (never in the public build)
+        if ("d.airplay".equals(id)) return AirConfig.tileShown(AirControl.mode(p()), AirControl.miraMode(p())) && AirControl.available(env.ctx());
+        return !"q.deck".equals(id) || CcModel.showDeckHome(homePkg(), env.ctx().getPackageName());
+    }
+
+    @Override public int ccStyle(String id) {
+        String key = QuickMenu.isBright(id) ? KnobMath.K_BRIGHT_STYLE : KnobMath.K_VOL_STYLE;
+        return KnobMath.style(p().getInt(key, KnobMath.KNOB));
+    }
+
+    @Override public boolean ccKnobCcw() { return p().getInt(KnobMath.K_KNOB_DIR, 0) == 1; }
+
     @Override public String ccAct(String id) {
         Context c = env.ctx();
         SharedPreferences p = p();
+        if (id.startsWith("c.")) return castAct(id);
         switch (id) {
-            case "q.playpause": return RemapRunner.media(c, RemapAction.PLAY_PAUSE) ? "SENT" : "NOT SENT";
-            case "q.next": return RemapRunner.media(c, RemapAction.NEXT) ? "SENT" : "NOT SENT";
-            case "q.prev": return RemapRunner.media(c, RemapAction.PREV) ? "SENT" : "NOT SENT";
             case "q.shot":
                 env.closeThen(() -> env.global(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT), 450);
                 return null;
             case "q.sleep": case "y.power":
                 env.closeThen(() -> env.global(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG), 150);
-                return null;
-            case "q.home":
-                env.closeThen(() -> env.global(AccessibilityService.GLOBAL_ACTION_HOME), 100);
-                return null;
-            case "q.back":
-                env.closeThen(() -> env.global(AccessibilityService.GLOBAL_ACTION_BACK), 100);
-                return null;
-            case "q.recents":
-                env.closeThen(() -> env.global(AccessibilityService.GLOBAL_ACTION_RECENTS), 100);
                 return null;
             case "q.exitgame": return PerfRunner.exitGame(env.ctx(), p, env.foreground());
             case "d.perf": PerfRunner.toggle(p); return PerfRunner.mode(p) == PerfMode.OFF ? "PERFORMANCE MODE OFF" : "PERFORMANCE MODE ON";
@@ -194,10 +233,21 @@ final class CcHost implements QuickMenu.Host {
             case "y.restart": return env.restartDeck();
             case "d.profile": return env.profileQuick();
             case "d.restore": return env.restoreDisplay();
-            case "d.reduce": p.edit().putBoolean("reduce", !p.getBoolean("reduce", false)).apply(); return null;
-            case "c.gyro": p.edit().putBoolean("gyro", !p.getBoolean("gyro", true)).apply(); return null;
-            case "c.remap": p.edit().putBoolean(RemapPrefs.KEY_MASTER, !RemapPrefs.master(p)).apply(); return RemapPrefs.master(p) ? "REMAPS ON" : "REMAPS OFF";
-            case "s.ui": p.edit().putBoolean("mute", !p.getBoolean("mute", false)).apply(); return null;
+            case "q.wifi": return radio(RadioPlan.WIFI);
+            case "q.bt": return radio(RadioPlan.BLUETOOTH);
+            case "d.airplay":
+                AirControl.toggle(c, p);
+                return AirControl.tileOn(p) ? "CASTING ON, PICK " + AirControl.name(p).toUpperCase(java.util.Locale.ROOT) : "CASTING OFF";
+            case "q.nightlight": {
+                DimHub h = DimHub.get(c);
+                h.toggleNight(false);
+                return h.nightOn() ? "NIGHT LIGHT ON" : "NIGHT LIGHT OFF";
+            }
+            case "n.dnd": {
+                NoteHub nh = hub();
+                nh.setDnd(nh.dndOn() ? NoteModel.DND_OFF : NoteModel.DND_FOREVER);
+                return nh.dndOn() ? "DO NOT DISTURB ON" : "DO NOT DISTURB OFF";
+            }
             default: return env.live() ? env.liveAct(id) : null;
         }
     }
@@ -220,7 +270,7 @@ final class CcHost implements QuickMenu.Host {
     @Override public String ccAppAct(int action, TaskList.Entry e) {
         Context c = env.ctx();
         switch (action) {
-            case QuickMenu.AA_KILL: return TaskSource.kill(c, e.pkg) ? "KILLED " + e.label.toUpperCase(Locale.ROOT) : "ANDROID REFUSED";
+            case QuickMenu.AA_KILL: return closeOne(e);
             case QuickMenu.AA_FORCE:
                 return env.forceStop(e.pkg) ? "TRYING FORCE STOP" : "COULD NOT START";
             case QuickMenu.AA_OPEN:
@@ -244,26 +294,226 @@ final class CcHost implements QuickMenu.Host {
         }
     }
 
-    @Override public String ccCloseAll(List<TaskList.Entry> killable) {
-        int n = 0;
-        for (TaskList.Entry e : killable) if (TaskSource.kill(env.ctx(), e.pkg)) n++;
-        return "CLOSED " + n + (n == 1 ? " APP" : " APPS");
+    // ---------------------------------------------------------------- 2.35 closing apps and radios
+
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static volatile boolean switching;
+    private QuickMenu.Listener listener;
+
+    @Override public void ccListen(QuickMenu.Listener l) { listener = l; }
+
+    private boolean adbConnected() {
+        try {
+            AdbLabRunner.ensureBridge(env.ctx());
+            return AdbBridges.get().connected();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private void late(String text) {
+        MAIN.post(() -> {
+            if (listener == null || !listener.late(text)) env.toast(text);
+        });
+    }
+
+    @Override public String ccCloseAll() {
+        return Closer.all(env.ctx(), p(), env.foreground(), this::late) ? "CLOSING" : "STILL CLOSING";
+    }
+
+    /** KILL BACKGROUND on one app. The user picked it, so the protect list (which is about CLOSE ALL) does not apply. */
+    private String closeOne(TaskList.Entry e) {
+        final Context app = env.ctx().getApplicationContext();
+        if (!adbConnected() && !AdbAutoConnect.paired(app)) {
+            boolean ok = TaskSource.kill(app, e.pkg);
+            MeterPlan.closed();
+            return ok ? CloseAll.LIGHT : "ANDROID REFUSED";
+        }
+        return Closer.one(app, e.pkg, e.label.toUpperCase(Locale.ROOT), this::late) ? "CLOSING" : "STILL CLOSING";
+    }
+
+    // ---------------------------------------------------------------- 2.47 the network's name and the list
+
+    private void changed() {
+        if (listener != null) listener.changed();
+    }
+
+    private String wifiText() {
+        int state = radioState(env.ctx(), RadioPlan.WIFI);
+        if (state != RadioPlan.ON) return state == RadioPlan.UNKNOWN ? "UNKNOWN" : null;
+        WifiHost.refresh(env.ctx(), this::changed);
+        return WifiHost.label(env.ctx());
+    }
+
+    @Override public boolean ccWifiList() {
+        final Context app = env.ctx().getApplicationContext();
+        if (!WifiHost.canList(app)) {
+            env.startThenClose(() -> radioSettings(app, RadioPlan.WIFI));
+            return false;
+        }
+        WifiHost.scan(app, problem -> {
+            changed();
+            if (problem != null) late(problem);
+        });
+        return true;
+    }
+
+    @Override public List<WifiPlan.Net> ccWifiNets() {
+        List<WifiPlan.Net> l = WifiHost.rows();
+        return l == null && !WifiHost.scanning() ? new ArrayList<>() : l;
+    }
+
+    @Override public String ccWifiPick(WifiPlan.Net n) {
+        final Context app = env.ctx().getApplicationContext();
+        int plan = n == null ? WifiPlan.ANDROID_PAGE : WifiPlan.plan(n);
+        if (plan == WifiPlan.ANDROID_PAGE) {
+            env.startThenClose(() -> radioSettings(app, RadioPlan.WIFI));
+            return n != null && n.saved ? "PICK IT HERE, ANDROID HAS THE PASSWORD" : null;
+        }
+        if (plan == WifiPlan.ASK_PASSWORD) {
+            env.wifiPassword(n.ssid, n.type);
+            return null;
+        }
+        if (plan == WifiPlan.JOIN) {
+            WifiHost.join(app, n.ssid, n.type, null, this::late, () -> env.startThenClose(() -> radioSettings(app, RadioPlan.WIFI)));
+            return "SWITCHING";
+        }
+        return null;
+    }
+
+    // ---------------------------------------------------------------- 2.47 what is connected over Bluetooth
+
+    private final BtHost bt = new BtHost();
+    private List<BtPlan.Dev> btNow;
+
+    private List<BtPlan.Dev> btDevices() {
+        if (btNow == null) btNow = BtHost.devices(env.ctx());
+        return btNow;
+    }
+
+    private String btText() {
+        int state = radioState(env.ctx(), RadioPlan.BLUETOOTH);
+        if (state != RadioPlan.ON) return state == RadioPlan.UNKNOWN ? "UNKNOWN" : null;
+        return BtPlan.text(btDevices(), BtHost.mayAsk(env.ctx()));
+    }
+
+    @Override public int[] ccBtIcons() {
+        return radioState(env.ctx(), RadioPlan.BLUETOOTH) == RadioPlan.ON ? BtPlan.icons(btDevices()) : null;
+    }
+
+    @Override public void ccWatch(boolean on) {
+        btNow = null;
+        if (on) bt.start(env.ctx(), () -> { btNow = null; changed(); });
+        else bt.stop();
+    }
+
+    @Override public void ccBtHold() {
+        final Context app = env.ctx().getApplicationContext();
+        if (BtHost.mayAsk(app)) {
+            env.startThenClose(() -> {
+                try { app.startActivity(new Intent(app, BtAskActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable ignored) {}
+            });
+        } else env.startThenClose(() -> radioSettings(app, RadioPlan.BLUETOOTH));
+    }
+
+    private static int radioState(Context c, int radio) {
+        try {
+            String key = radio == RadioPlan.WIFI ? Settings.Global.WIFI_ON : Settings.Global.BLUETOOTH_ON;
+            return RadioPlan.fromSetting(Settings.Global.getInt(c.getContentResolver(), key, -1));
+        } catch (Throwable t) {
+            return RadioPlan.UNKNOWN;
+        }
+    }
+
+    @Override public boolean ccConfirm(String id) {
+        int radio = "q.wifi".equals(id) ? RadioPlan.WIFI : ("q.bt".equals(id) ? RadioPlan.BLUETOOTH : -1);
+        return radio >= 0 && radioState(env.ctx(), radio) == RadioPlan.ON && (adbConnected() || AdbAutoConnect.paired(env.ctx()));
+    }
+
+    private String radio(int radio) {
+        final Context app = env.ctx().getApplicationContext();
+        int now = radioState(app, radio);
+        if (now == RadioPlan.UNKNOWN || (!adbConnected() && !AdbAutoConnect.paired(app))) {
+            env.startThenClose(() -> radioSettings(app, radio));
+            return null;
+        }
+        if (switching) return "STILL SWITCHING";
+        switching = true;
+        final boolean on = now == RadioPlan.OFF;
+        Closer.worker("deck-radio", () -> {
+            try {
+                if (!AdbAutoConnect.ensure(app)) {
+                    late("ADB DID NOT RECONNECT, USE THE SETTINGS PAGE");
+                    MAIN.post(() -> radioSettings(app, radio));
+                    return;
+                }
+                late(RadioPlan.run(radio, on, AdbBridges::shell, () -> radioState(app, radio), SystemClock::sleep));
+            } catch (Throwable t) {
+                late("SWITCH FAILED");
+            } finally {
+                switching = false;
+            }
+        });
+        return "SWITCHING";
+    }
+
+    private static void radioSettings(Context c, int radio) {
+        String[] actions = {radio == RadioPlan.WIFI ? Settings.ACTION_WIFI_SETTINGS : Settings.ACTION_BLUETOOTH_SETTINGS, Settings.ACTION_SETTINGS};
+        for (String a : actions) {
+            try {
+                c.startActivity(new Intent(a).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return;
+            } catch (Throwable ignored) {
+                // the next one
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- 2.23 notes
+
+    private NoteHub hub() { return NoteHub.get(env.ctx()); }
+
+    @Override public List<NoteModel.Note> ccNotes() {
+        return new ArrayList<>(hub().store.list);
+    }
+
+    @Override public String ccNoteDelete(NoteModel.Note n) {
+        NoteHub nh = hub();
+        nh.beginClear(java.util.Collections.singletonList(n));   // 2.31
+        nh.store.remove(n.id);
+        nh.changed();
+        return "DELETED";
+    }
+
+    @Override public String ccNoteClear() {
+        NoteHub nh = hub();
+        int c = nh.store.list.size();
+        nh.beginClear(new ArrayList<>(nh.store.toasts()));   // 2.31
+        nh.store.clear();
+        nh.changed();
+        return "CLEARED " + c;
     }
 
     // ---------------------------------------------------------------- status texts
 
+    private String battery;
+    private long batteryAt;
+
+    /** Asked for on every drawn frame, so it is read at most every few seconds. */
+    private String batteryCached() {
+        long now = SystemClock.uptimeMillis();
+        if (batteryAt == 0 || now - batteryAt > 5000) {
+            battery = batteryText();
+            batteryAt = now;
+        }
+        return battery;
+    }
+
+    /** The lowest level of the connected controllers, or null (the readout is then left out). */
     private String batteryText() {
-        try {
-            InputManager im = (InputManager) env.ctx().getSystemService(Context.INPUT_SERVICE);
-            if (im == null || Build.VERSION.SDK_INT < 31) return "NOT AVAILABLE";
-            for (int id : im.getInputDeviceIds()) {
-                InputDevice d = im.getInputDevice(id);
-                if (d == null || !InputMode.has(d.getSources(), InputDevice.SOURCE_GAMEPAD)) continue;
-                android.hardware.BatteryState b = d.getBatteryState();
-                if (b != null && b.isPresent() && b.getCapacity() >= 0f) return Math.round(b.getCapacity() * 100f) + " PERCENT";
-            }
-        } catch (Throwable ignored) {}
-        return "NO CONTROLLER";
+        int low = -1;
+        for (PadBattery.Reading r : PadBattery.read(env.ctx())) if (low < 0 || r.percent < low) low = r.percent;
+        return low < 0 ? null : low + " PERCENT";
     }
 
     private String launcherText() {

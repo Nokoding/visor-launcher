@@ -2,12 +2,19 @@
 <!-- 2.4 PS overlay (PsService). Key filtering for the PS button, window state changes to know
      which app is in front (package name only). No gestures, no touch exploration. Joystick motion is
      requested at run time, only while the menu is open.
-     2.8: canRetrieveWindowContent is on for one job: the experimental FORCE STOP in the task manager,
+     2.8: canRetrieveWindowContent is on for the experimental FORCE STOP in the task manager,
      which opens the app's App Info page, finds the Force stop button and its confirm button and clicks
-     them. The service reads the node tree only during that job (see PsService.forceStop), keeps nothing
+     them (see PsService.forceStop). ADB pairing (AdbLabRunner) reads it too. The service keeps nothing
      and sends nothing anywhere. The touchpad volume gesture asks for pointer and touchpad motion at run
-     time (Android 14 and newer), only while it is switched on in Setup. -->
+     time (Android 14 and newer), only while it is switched on in Setup.
+     2.67: while a paired phone is the mouse and keyboard and asked for it, focus events are requested at run time, to
+     tell the phone that a text field got or lost the focus (VmkWatch). What a field holds is never read.
+     2.48: canTakeScreenshot (Android 11 and up) is for UNDIM ON MOVEMENT: ALL APPS, see AppLook. Builds without
+     casting (VISOR_NET=0) have this line taken out by tools/build.sh. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:canTakeScreenshot="true"
+    tools:ignore="UnusedAttribute"
     android:accessibilityEventTypes="typeWindowStateChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagRequestFilterKeyEvents"

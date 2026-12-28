@@ -14,7 +14,7 @@ The list comes from Android's usage history, the same one the system recents sou
 adb shell appops set com.nokoding.deck GET_USAGE_STATS allow
 ```
 
-Without it the page says so and stays empty. Android does not let a normal app list other apps' processes (getRunningAppProcesses only returns Visor's own), so this is a list of recently used apps, not of running ones. Visor does not show memory per app, because Android does not give it to an app and Visor does not make numbers up. The DISPLAY section shows the whole box's free and total memory as Android reports it.
+Without it the page says so and stays empty. Android does not let a normal app list other apps' processes (getRunningAppProcesses only returns Visor's own), so this is a list of recently used apps, not of running ones (the heading says RUNNING APPS). Visor does not show memory per app, because Android does not give it to an app and Visor does not make numbers up. The APPS section shows the whole box's free and total memory as Android reports it.
 
 ## Three ways to stop an app
 
@@ -33,13 +33,22 @@ which runs only `am force-stop PACKAGE` after checking the package name (letters
 The other actions are OPEN, APP INFO, GAME PROFILE (see [game-profiles.md](game-profiles.md)) and PROTECT FROM CLOSE ALL.
 
 ## Close all background
+CLOSE ALL BACKGROUND is at the top of APPS. The first press asks for a second press within four seconds. It works without usage access, from the same candidates performance mode uses: the usage history when granted, every app with an icon, or else Visor's own recent launches.
 
-CLOSE ALL BACKGROUND kills the background processes of every app on the list except the protected ones. The first press shows how many apps it would close and asks for a second press within four seconds.
+Before 2.35 it asked Android to drop background processes and counted every request as a closed app. Now:
 
-Never closed: Visor, the system home app, the app in front, and any app you protect (an app's actions, PROTECT FROM CLOSE ALL, or Setup, SYSTEM, PS MENU, which can clear the list).
+- **ADB connected.** Visor reads the running processes (`ps -A -o NAME`), runs `am force-stop PACKAGE` for each running target, reads the processes again and reports only what is gone, for example `CLOSED 3 APPS, 1 STILL RUNNING`.
+- **No ADB.** It only asks Android to drop background processes and says `LIGHT CLOSE ONLY, CONNECT ADB FOR FULL`. No number is claimed.
+
+KILL BACKGROUND on one app follows the same two paths.
+
+Never closed: Visor, the home app, the app in front (also checked with the TV's own list of resumed activities), protected apps, system apps (a preinstalled app that was updated and has an icon, such as YouTube or Netflix, can be closed), Google and Android system packages, the keyboard, accessibility services, notification readers and the screensaver.
+
+A force stopped app sends no notifications and runs no alarms until you open it again. Protect the apps you want to keep alive. Since 2.36 the CLOSE BACKGROUND NOW row in Setup, APPS AND GAMES, PERFORMANCE MODE, performance mode itself and EXIT GAME use this same close.
 
 ## What could not be checked
 
 - Whether the FORCE STOP route works on this box's Settings.
+- Whether `am force-stop` and `ps` over Visor's ADB client work on the box.
 - Whether killBackgroundProcesses frees anything useful on a 1.4 GB box, or whether Android restarts the apps at once.
 - The usage list on the box: apps that Android never reports as used will not show.

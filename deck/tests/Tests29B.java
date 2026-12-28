@@ -10,8 +10,8 @@ import static com.nokoding.deck.LogicTests.section;
 final class Tests29B {
     private Tests29B() {}
 
-    private static final String[] IDS = {"welcome", "move", "wheel", "psmenu", "apps", "remap", "combos",
-            "escape", "profiles", "touchpad", "look", "done"};
+    private static final String[] IDS = {"welcome", "move", "wheel", "psmenu", "apps", "remap", "map", "combos",
+            "escape", "profiles", "touchpad", "look", "airplay", "done"};
 
     static void run() {
         lessons();
@@ -40,16 +40,16 @@ final class Tests29B {
 
     static void lessons() {
         section("2.9 tutorial lessons");
-        check(TutorialModel.count() == 12, "12 lessons");
+        check(TutorialModel.count() == 14, "14 lessons");
         boolean order = true;
         for (int i = 0; i < IDS.length; i++) {
             TutorialModel.Lesson l = TutorialModel.get(i);
             if (l == null || !IDS[i].equals(l.id)) order = false;
         }
         check(order, "lesson ids are in the agreed order");
-        check(TutorialModel.get(-1) == null && TutorialModel.get(12) == null, "get out of range is null");
+        check(TutorialModel.get(-1) == null && TutorialModel.get(14) == null, "get out of range is null");
         check(TutorialModel.byId("nope") == null && TutorialModel.byId(null) == null, "byId unknown is null");
-        check(TutorialModel.indexOf("combos") == 6 && TutorialModel.indexOf("x") == -1
+        check(TutorialModel.indexOf("combos") == 7 && TutorialModel.indexOf("x") == -1
                 && TutorialModel.indexOf(null) == -1, "indexOf");
         Set<String> ids = new HashSet<>();
         for (int i = 0; i < TutorialModel.count(); i++) {
@@ -90,7 +90,7 @@ final class Tests29B {
         check(has("escape", "restore_display") && has("escape", "wm size reset"), "escape has the display way out");
         check(has("escape", "Do not try"), "escape says not to try them now");
         check(has("done", "open_tutorial"), "done mentions open_tutorial");
-        check(has("done", "SYSTEM, TUTORIAL"), "done says where to find it");
+        check(has("done", "SYSTEM → TUTORIAL"), "done says where to find it");
         check(has("welcome", "Nothing here has run on the TV"), "welcome says nothing has run on the TV");
         check(has("welcome", "EXIT") && has("welcome", "Back"), "welcome says EXIT or Back leaves");
         check(has("psmenu", "overlay service"), "psmenu mentions the overlay service");
@@ -267,7 +267,7 @@ final class Tests29B {
         check(p.doneCount() == 1 && !p.seen("nope"), "unknown ids are ignored");
         check(!p.allSeen(), "not all seen");
         for (int i = 0; i < TutorialModel.count(); i++) p.mark(TutorialModel.get(i).id);
-        check(p.allSeen() && p.doneCount() == 12, "all seen after marking every lesson");
+        check(p.allSeen() && p.doneCount() == 14, "all seen after marking every lesson");
         p.finish();
         p.reset();
         check(p.doneCount() == 0 && !p.allSeen() && !p.seen("welcome"), "reset forgets the lessons");

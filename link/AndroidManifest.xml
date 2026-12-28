@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.nokoding.visorlink"
+    android:versionCode="21"
+    android:versionName="1.17">
+
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34" />
+
+    <!-- Posts each mirrored note to the TV on the home network. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Read only, for the "only on wifi" switch. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- FIND TV (mDNS) holds a Wi-Fi multicast lock, only while the search runs. A normal permission. -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+
+    <!-- 1.2 LOW LATENCY: a Wi-Fi lock keeps the phone's radio out of power save while a TV is paired. Android requires WAKE_LOCK to take any Wi-Fi lock. A normal permission, no prompt. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- 1.3 updates: install a newer Visor Link over this one, with no prompt where Android allows it. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- 1.4 OPEN APP on the TV opens the app here at once. Off until you allow it under ADVANCED, OPEN FROM TV. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- 1.3 the new version notification (Android 13 and later ask). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- 1.13 PLAY ON TV: while the TV reads a video from this phone, a foreground service keeps the little file server alive
+         (PlayService). Its type is connectedDevice: "interactions with external devices over a network connection", which is
+         what serving a file to the TV is. mediaPlayback would be wrong, nothing plays on the phone, and dataSync has a time
+         limit on newer Android. The type needs one of a few network permissions, CHANGE_WIFI_MULTICAST_STATE above is one.
+         Both are normal permissions, no prompt. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+
+    <!-- Android 11 and later hide most apps unless the manifest asks. This lists apps with a launcher icon, for the app list. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <!-- usesCleartextTraffic: the TV speaks plain http on the home network (see docs/visor-link.md). -->
+    <application
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_app"
+        android:roundIcon="@mipmap/ic_app"
+        android:theme="@style/LinkTheme"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
+        android:supportsRtl="false"
+        android:usesCleartextTraffic="true">
+
+        <activity
+            android:name=".ShellActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout"
+            android:windowSoftInputMode="adjustResize|stateHidden">
+            <!-- The QR code on the TV opens visorlink://pair?h=HOST&amp;p=PORT&amp;c=CODE&amp;n=NAME -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="visorlink" android:host="pair" />
+            </intent-filter>
+            <!-- 1.8 Spotify: Spotify's sign in page comes back here with a code. The state is checked before it is used. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="visorlink-spotify" android:host="callback" />
+            </intent-filter>
+            <!-- 1.5 Send to Visor: a zip from another app's share sheet. Nothing is sent to the TV until SEND TO TV is tapped. -->
+            <intent-filter android:label="@string/send_to_deck">
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+            <!-- 1.5 "open with" on a zip file. -->
+            <intent-filter android:label="@string/send_to_deck">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+            </intent-filter>
+        </activity>
+
+        <!-- 1.12 APP ICON: one launcher entry for each icon, exactly one is on (AppIcons). The first one has the name the activity had
+             until 1.11.1, so an existing home screen shortcut stays. -->
+        <activity-alias
+            android:name=".MainActivity"
+            android:targetActivity=".ShellActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_app"
+            android:roundIcon="@mipmap/ic_app">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconRetro"
+            android:targetActivity=".ShellActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_retro"
+            android:roundIcon="@mipmap/ic_retro">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconVisor"
+            android:targetActivity=".ShellActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_visor"
+            android:roundIcon="@mipmap/ic_visor">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconSunset"
+            android:targetActivity=".ShellActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_sunset"
+            android:roundIcon="@mipmap/ic_sunset">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconTvPhone"
+            android:targetActivity=".ShellActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_tvphone"
+            android:roundIcon="@mipmap/ic_tvphone">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- 1.13 PLAY ON TV: the sheet a shared video or link opens, over the app it came from. Exported for the share sheet.
+             It takes content addresses only, and text for the link in it (PlayLink). -->
+        <activity
+            android:name=".PlayActivity"
+            android:label="@string/play_on_tv"
+            android:exported="true"
+            android:theme="@style/LinkSheet"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="application/x-matroska" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- 1.16 the browser of PLAY ON TV. Not exported: only this app opens it. -->
+        <activity
+            android:name=".BrowserActivity"
+            android:label="@string/play_on_tv"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode|keyboard|navigation"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
+        <!-- 1.14 TV STEPS: the TV picture or report, for the share sheet only, read only. -->
+        <provider
+            android:name=".StepFiles"
+            android:authorities="com.nokoding.visorlink.steps"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
+        <service
+            android:name=".PlayService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
+        <service
+            android:name=".LinkService"
+            android:label="@string/service_label"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".UpdateJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <receiver
+            android:name=".UpdateReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

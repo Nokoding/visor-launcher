@@ -4,7 +4,7 @@
 
 New in 2.4. Press the PS button in any app and Visor's quick menu slides out over it: recent apps to switch to, volume, Setup (before 2.8, see the note above for what it holds now). Games that need the PS button themselves keep it.
 
-![The PS style menu over a game. A rendered preview, not a photo.](images/ps-overlay.webp)
+![The PS style menu over a game. A drawing of the screen, not a photo.](images/tv-control-center.webp)
 
 This needs one adb step from your phone, because Android won't let you switch it on from the TV's settings for a sideloaded app. And it only works if your box passes the PS button on at all. Setup tells you both, see Status below.
 
@@ -31,7 +31,7 @@ If that first command printed something, don't use the line above, it would swit
 adb shell settings put secure enabled_accessibility_services 'OLD_VALUE:com.nokoding.deck/com.nokoding.deck.PsService'
 ```
 
-Setup, PAD, SHOW ENABLE COMMANDS shows the right version for your TV, because Visor can read that list.
+Setup, CONTROLS, ADVANCED, SHOW ENABLE COMMANDS shows the right version for your TV, because Visor can read that list.
 
 ## Turn it off
 
@@ -48,11 +48,11 @@ adb shell settings put secure accessibility_enabled 0
 
 That delete clears every accessibility service on the TV, not just Visor's. With others on, write the list back without Visor's entry (the script does exactly that).
 
-Faster, without adb: Setup, PAD, OVERLAY CAPTURE, OFF. The service stays enabled but never takes a key.
+Faster, without adb: Setup, CONTROLS, ADVANCED, OVERLAY CAPTURE, OFF. The service stays enabled but never takes a key.
 
 ## Status
 
-Setup, PAD has these rows:
+Setup, CONTROLS, ADVANCED has these rows:
 
 | Row | What it says |
 |---|---|
@@ -76,7 +76,7 @@ Each app is either VISOR (PS opens Visor's menu over it) or THE APP (the app get
 - Default: apps Android marks as games keep it. Everything else is VISOR. Android marks a game with the GAME category in its manifest (ApplicationInfo.CATEGORY_GAME) or the old isGame flag. Not every game sets it, so check yours.
 - GAMES KEEP THE PS BUTTON, OFF: games default to VISOR too.
 - Flip one app: hold OK (or press X) on it, then PS BUTTON: VISOR or THE APP. The dock menus have the same row.
-- Or Setup, PAD, PS BUTTON APPS: every launchable app with the switch. SHOW at the top filters ALL, GAMES or CHANGED. OK or A flips the focused app, left and right do too. Games carry `// GAME`, apps you flipped carry `// CHANGED`.
+- Or Setup, APPS AND GAMES, ADVANCED, PS BUTTON APPS: every launchable app with the switch. SHOW at the top filters ALL, GAMES or CHANGED. OK or A flips the focused app, left and right do too. Games carry `// GAME`, apps you flipped carry `// CHANGED`.
 - Visor always takes the PS button on its own home screen, whatever the list says.
 
 Only flips away from the default are saved, as package names in Visor's settings (psPass and psDeck). Changes apply at once, the service rebuilds its list in the background.
@@ -102,6 +102,11 @@ A DualSense sends its D-pad and sticks as joystick axes, not keys. On Android 14
 
 Picking an app starts it and closes the menu. OPEN SETUP brings Visor to the front with Setup open.
 
+Since 2.47 Visor's home also uses this menu while the service is on. The remote's Left and Right work as enter and back in it over apps too, the same as on home.
+
+## Notification cards
+When a note is on screen, the card gate in PsService runs before the remap gate. A collapsed toast takes only the expand key from a remote, and only the PS button from a gamepad while an app or game is in front. An expanded card takes only the D-pad, OK and Back from a remote, and every pad button except PS from a gamepad. Back always collapses the card. The second PS press goes on to this menu. While this menu is open the cards hide. The full key map is in [notifications.md](notifications.md).
+
 ## Never stuck
 
 - Hold PS for 4 seconds: the menu closes and Visor lets go of the app in front. The PS button goes to that app until you switch to another one.
@@ -114,7 +119,7 @@ Picking an app starts it and closes the menu. OPEN SETUP brings Visor to the fro
 
 An accessibility service is the only public way for a normal app to see a key while another app is in front. Visor's is PsService, in the same process as the home screen.
 
-- Its config asks for key filtering and window state changes, nothing else: no screen content, no gestures, no touch exploration.
+- Its config asks for key filtering and window state changes. Since 2.8 it can read an App Info page for FORCE STOP, a job you start yourself. Since 2.48 the full build can also take screenshots, only for UNDIM ON MOVEMENT set to ALL APPS ([brightness.md](brightness.md#movement-brings-the-picture-back-248)). It asks for no gestures and no touch exploration.
 - From each window state change it keeps only the package name of the app in front, in memory. It doesn't store or log it. Visor's own overlay window and the system UI's volume and notification panels don't count as the app in front.
 - `onKeyEvent` asks one small function (PsGate) whether to take the key. With the menu closed it can only take BUTTON_MODE, only from a gamepad, and only when the app in front is known, isn't Visor, isn't on the pass-through set and isn't let go by the kill switch. Every other key returns false at once. Once a press is taken, its repeats and its release are taken too, and a press that started in the app ends in the app. So no app ever sees half a press.
 - The menu is the same QuickMenu view as inside Visor, in a TYPE_ACCESSIBILITY_OVERLAY window (no SYSTEM_ALERT_WINDOW permission). The window can't take key focus, so the app keeps focus and there's no focus fight; the keys arrive through `onKeyEvent`. The view, its sounds, icons and frame clock are built when the menu opens and freed when it closes.

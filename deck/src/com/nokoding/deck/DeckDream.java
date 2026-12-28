@@ -28,12 +28,15 @@ public final class DeckDream extends DreamService implements DreamRoot.Host {
         super.onAttachedToWindow();
         try {
             prefs = getSharedPreferences("deck", MODE_PRIVATE);
+            LinkLog.processStart(this, "SCREENSAVER");   // 2.29
+            InputWatch.init(prefs);
             setInteractive(true);
             setFullscreen(true);
             Ui.loadFonts(getAssets());
             initMetrics();
             HomeActivity.themeFromPrefs(prefs);
             root = new DreamRoot(this, prefs, this);
+            root.withNotes = true;   // 2.23: notification cards in the scene
             setContentView(root);
         } catch (Throwable t) {
             finish();
@@ -67,8 +70,16 @@ public final class DeckDream extends DreamService implements DreamRoot.Host {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        InputWatch.key(e, android.os.SystemClock.uptimeMillis());   // 2.23: the last input device, for the surfaces that follow it
+        // 2.23: a card in the scene takes its keys first. With the overlay service on, the service already offered the key to the cards.
+        NoteHub nh = NoteHub.peek();
         DreamRoot r = root;
-        if (r != null && r.wakeKey(e)) wakeUp();
+        boolean leaving = r != null && r.leaving();   // 2.32: while the screensaver fades out every key belongs to the exit
+        if (nh != null && !leaving && PsService.live == null && nh.dreamUp && nh.onKey(e, InputWatch.padKey(e), true, true)) return true;
+        // 2.49: on the music screen OK, the arrows and volume act on the music and it stays
+        if (r != null && r.musicKey(e)) return true;
+        // 2.32: the first wake event plays the exit (the dream fades out), a fresh press during it finishes it at once. Every key is consumed here as before.
+        if (r != null && r.wakeKey(e)) r.requestWake(DreamExitPlan.fresh(e.getAction() == KeyEvent.ACTION_DOWN, e.getRepeatCount()));
         return true;
     }
 
@@ -78,7 +89,7 @@ public final class DeckDream extends DreamService implements DreamRoot.Host {
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
         DreamRoot r = root;
-        if (r != null && r.wakeTouch(e)) wakeUp();
+        if (r != null && r.wakeTouch(e)) r.requestWake(e.getActionMasked() == MotionEvent.ACTION_DOWN);
         return true;
     }
 
@@ -87,8 +98,14 @@ public final class DeckDream extends DreamService implements DreamRoot.Host {
 
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        // 2.40: with a note's flyout open, the hat and the left stick pick its direction instead of waking the screensaver
+        NoteHub nh = NoteHub.peek();
+        if (nh != null && nh.fly.active) {
+            float hx = e.getAxisValue(MotionEvent.AXIS_HAT_X), hy = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
+            if (nh.flyStick(Math.abs(hx) > 0.5f ? hx : e.getAxisValue(MotionEvent.AXIS_X), Math.abs(hy) > 0.5f ? hy : e.getAxisValue(MotionEvent.AXIS_Y))) return true;
+        }
         DreamRoot r = root;
-        if (r != null && r.wakeMotion(e)) wakeUp();
+        if (r != null && r.wakeMotion(e)) r.requestWake(false);
         return true;
     }
 

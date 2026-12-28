@@ -1,6 +1,6 @@
 # FAQ
 
-Short answers. Visor Launcher is a public beta, so a lot of these end with "not tested". That is on purpose.
+Short answers. A lot of these end with "not tested", because that is the truth.
 
 ## What is Visor Launcher?
 
@@ -8,9 +8,9 @@ A launcher (home screen) for Android TV and Google TV boxes, made with a game co
 
 ## Is it safe?
 
-It has no INTERNET permission, so it cannot send anything off your TV. You can check: `aapt2 dump badging visor-launcher-*.apk` lists the permissions, and the README lists them too. The code is open and builds with plain tools.
+There is no account, no ads and no analytics, and the code is open. It does use the network: GitHub for updates, your phone on your own Wi-Fi, casting if you turn it on, and Spotify if you set it up. The [README](../README.md#privacy) lists every connection and every permission.
 
-The optional **accessibility service** (the "overlay service", off until you switch it on) is how the PS style menu can appear over other apps. While it is on, Android lets it see key presses and controller movement, which it needs to spot the PS button and to run your remaps, combos and volume gestures. It also notes which app is in front, only to skip apps you told it to leave alone. It does not read what is on the screen. The one exception is the task manager's experimental Force stop, which you start yourself and which presses the buttons on an app's App Info page. It stores nothing about the apps you use. You can turn it off any time.
+The optional **accessibility service** (the overlay service, off until you switch it on) is how the menu can appear over other apps. What it can see is listed in the [README](../README.md#what-the-accessibility-service-can-see). You can turn it off any time.
 
 ## Which devices work?
 
@@ -30,7 +30,7 @@ Yes. Uninstall Visor (`adb uninstall com.nokoding.deck`). If you turned the stoc
 
 ## How do I update?
 
-Download the new APK from the Releases page, check its SHA-256, and run `adb install -r` on it. Your settings stay. It only works over a build signed with the same key.
+Visor can update itself, see [updates.md](updates.md). Or download the new APK from the Releases page, check its SHA-256, and run `adb install -r` on it. Your settings stay. It only works over a build signed with the same key.
 
 ## Why is adb needed?
 
@@ -42,15 +42,15 @@ Google TV's own launcher answers the Home button as long as it is enabled. To ch
 
 ## What happens if a remap locks me out?
 
-Hold the Back button for 6 seconds, anywhere. It clears the D-pad, OK and Back remaps. Or, from adb: `adb shell am start -n com.nokoding.deck/.HomeActivity --es deck_cmd reset_remap`. Or Setup, REMAP, RESET ALL REMAPS. Some buttons (Power, the PS button, game buttons) cannot be remapped at all, and Home needs extra warnings and has its own five-press escape.
+Hold the Back button for 6 seconds, anywhere. It clears the D-pad, OK and Back remaps. Or, from adb: `adb shell am start -n com.nokoding.deck/.HomeActivity --es deck_cmd reset_remap`. Or Setup → REMAP → RESET ALL REMAPS. Some buttons (Power, the PS button, game buttons) cannot be remapped at all, and Home needs extra warnings and has its own five-press escape.
 
 ## Does it work on Fire TV or Nvidia Shield?
 
 Unknown. Nobody has tried. It might, it might not. Please tell us if you do.
 
-## Why no internet permission, and how do wallpapers, themes and packs get on the TV?
+## How do wallpapers, themes and packs get on the TV?
 
-Because a launcher that cannot go online cannot leak anything, and does not need an update server. Wallpapers, themes, sound packs and icon packs are files that you push to the TV with adb from a computer or a phone. There are small scripts for it, and there is a page that runs on your phone (not on the TV) for sending wallpapers from its browser. See [wallpapers.md](wallpapers.md), [themes.md](themes.md), [sound-packs.md](sound-packs.md) and [icon-packs.md](icon-packs.md).
+Send them from Visor Link, or push them with adb from a computer or a phone. See [wallpapers.md](wallpapers.md), [themes.md](themes.md), [sound-packs.md](sound-packs.md) and [icon-packs.md](icon-packs.md).
 
 ## How much battery, RAM or CPU does it use?
 
@@ -62,7 +62,7 @@ Open an issue with the bug report form on GitHub. Say which TV or box, which con
 
 ## What is the licence?
 
-The code is MIT. The docs and images are CC BY 4.0. The fonts keep the SIL Open Font License. See [NOTICE](../NOTICE).
+The code is GPL-3.0. The docs and images are CC BY 4.0. Fonts and third party parts keep their own licences. See [NOTICE](../NOTICE).
 
 ## Is it related to Steam Deck?
 
@@ -76,6 +76,6 @@ The project was called Deck before it was called Visor. The package name stays s
 
 Yes. [themes.md](themes.md) explains the theme editor and the theme file. [sound-packs.md](sound-packs.md), [icon-packs.md](icon-packs.md) and [wallpapers.md](wallpapers.md) explain the packs.
 
-## Why is it a beta?
+## Has it been tested?
 
-Almost everything was written and tested on a computer, and tried on one box. Several features were never tried on a real TV, and a few things were found not to work on that box. [KNOWN-ISSUES.md](../KNOWN-ISSUES.md) lists what, honestly.
+On a computer, and on one onn. Full HD Streaming Device with a DualSense, an iPad Air and one Android phone. [KNOWN-ISSUES.md](../KNOWN-ISSUES.md) lists what was not.

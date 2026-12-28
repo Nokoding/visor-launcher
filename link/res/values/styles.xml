@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="link_bg">#FF07040D</color>
+    <style name="LinkTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/link_bg</item>
+        <item name="android:colorAccent">#FFFF2E97</item>
+        <item name="android:colorPrimary">#FF120A21</item>
+        <item name="android:statusBarColor">#FF07040D</item>
+        <item name="android:navigationBarColor">#FF090512</item>
+    </style>
+    <!-- 1.13: the Play on TV sheet. See through, the app underneath stays in view; the sheet animates itself. -->
+    <style name="LinkSheet" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:colorAccent">#FFFF2E97</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">#FF090512</item>
+    </style>
+</resources>

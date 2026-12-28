@@ -18,12 +18,12 @@ import java.util.Set;
 
 /**
  * 2.12 performance mode, the Android side (the decisions are PerfMode, pure and tested). When a game starts, from
- * Deck or seen by the overlay service, it closes the background and cached processes of the other recent apps with
- * ActivityManager.killBackgroundProcesses, so the game has more RAM and CPU. EXIT GAME sends the game to the
- * background (Deck's home) and then closes it the same way, which is the only close a normal app can do.
+ * Deck or seen by the overlay service, it closes the other apps so the game has more RAM and CPU. EXIT GAME sends the
+ * game to the background (Deck's home) and then closes it the same way. Since 2.36 both use Closer: a force stop through
+ * Deck's ADB client, or without it only ActivityManager.killBackgroundProcesses.
  *
- * Honest limits: it cannot close the app on screen or the system, Android may start some apps again by itself, and
- * whatever was closed starts again when you open it, which takes a moment. The list of apps comes from Android's
+ * Honest limits: it cannot close the app on screen or the system, a force stopped app sends nothing until it is opened
+ * again, and whatever was closed starts again when you open it, which takes a moment. The list of apps comes from Android's
  * usage history (the usage access grant); without it, Deck's own recent launches are used.
  */
 final class PerfRunner {
@@ -52,17 +52,8 @@ final class PerfRunner {
         }
     }
 
-    private static String homePkg(Context c) {
-        try {
-            ResolveInfo ri = c.getPackageManager().resolveActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0);
-            return ri == null || ri.activityInfo == null ? null : ri.activityInfo.packageName;
-        } catch (Throwable t) {
-            return null;
-        }
-    }
-
     /** The apps to close: usage history when granted, otherwise Deck's own recent launches. */
-    private static List<String> candidates(Context c, SharedPreferences p) {
+    static List<String> candidates(Context c, SharedPreferences p) {
         ArrayList<String> out = new ArrayList<>();
         List<String> l = TaskSource.recentPackages(c);
         if (!l.isEmpty()) out.addAll(l);
@@ -107,7 +98,7 @@ final class PerfRunner {
             if (!PerfMode.shouldRun(m, game, pick, pkg, c.getPackageName(), now, lastPkg, lastAt)) return null;
             lastPkg = pkg;
             lastAt = now;
-            return closeOthers(c, p, pkg);
+            return closeOthers(c, p, pkg, null);
         } catch (Throwable t) {
             return null;
         }
@@ -160,24 +151,25 @@ final class PerfRunner {
         } catch (Throwable ignored) {}
     }
 
-    /** Closes every candidate except the game, Deck, the home app, the protect list. Remembers the game for EXIT GAME. */
-    static String closeOthers(Context c, SharedPreferences p, String game) {
-        Set<String> protect = TaskList.withDefaults(TaskList.parseProtect(p.getString(CcHost.PREF_PROTECT, "")), c.getPackageName(), homePkg(c), game);
-        List<String> t = PerfMode.targets(candidates(c, p), game, c.getPackageName(), protect);
+    /**
+     * Closes every other app except the game, Deck, the home app and the protect list, with the same closer as the control
+     * center (2.36): a real force stop with a counted result when Deck's ADB client is connected, a light close without
+     * it. Remembers the game for EXIT GAME. The answer and the free memory come a moment later, as a toast and in LAST
+     * RESULT, and then after (may be null) runs on the main thread.
+     * @return a short text for a toast now
+     */
+    static String closeOthers(Context c, SharedPreferences p, String game, final Runnable after) {
         final long before = freeMb(c);
-        int n = 0;
-        for (String pkg : t) if (TaskSource.kill(c, pkg)) n++;
-        p.edit().putString(PREF_GAME, game == null ? "" : game).apply();
-        final String head = PerfMode.summary(n);
-        // 2.16: measure the free RAM again a moment later and say what really changed
         final Context app = c.getApplicationContext();
-        H.postDelayed(() -> {
-            long after = freeMb(app);
-            String line = PerfMode.memoryLine(before, after);
-            p.edit().putString(PREF_LAST, head + "  //  " + line).apply();
+        p.edit().putString(PREF_GAME, game == null ? "" : game).apply();
+        boolean started = Closer.all(app, p, game, head -> H.postDelayed(() -> {
+            // 2.16: measure the free RAM again a moment later and say what really changed
+            String line = head + "  //  " + PerfMode.memoryLine(before, freeMb(app));
+            p.edit().putString(PREF_LAST, line).apply();
             try { Toast.makeText(app, line, Toast.LENGTH_LONG).show(); } catch (Throwable ignored) {}
-        }, 2000);
-        return head;
+            if (after != null) after.run();
+        }, 2000));
+        return started ? "CLOSING BACKGROUND APPS" : "STILL CLOSING";
     }
 
     /** Free RAM in MB as Android counts it (available, caches included), or -1. */
@@ -205,8 +197,12 @@ final class PerfRunner {
         final String g = exitTarget(c, p, foreground);
         if (g == null) return null;
         RemapRunner.deck(c, null);
+        final Context app = c.getApplicationContext();
         H.postDelayed(() -> {
-            TaskSource.kill(c, g);
+            // 2.36: the real close. Only a line that did not simply close the game is worth a toast.
+            Closer.one(app, g, "THE GAME", line -> {
+                if (!line.startsWith("CLOSED")) try { Toast.makeText(app, line, Toast.LENGTH_LONG).show(); } catch (Throwable ignored) {}
+            });
             p.edit().putString(PREF_GAME, "").apply();
         }, 1500);
         return "EXITING THE GAME";

@@ -1,6 +1,6 @@
 # Touchpad volume
 
-New in 2.8. Hold a controller key and drag a finger on the DualSense touchpad to change the volume. Setup, PAD, TOUCHPAD VOLUME.
+New in 2.8. Hold a controller key and drag a finger on the DualSense touchpad to change the volume. Setup, CONTROLS, TOUCHPAD VOLUME.
 
 ## Settings
 
@@ -25,7 +25,7 @@ The hold key is chosen from a list and not by pressing it, so a wrong press cann
 
 Whether the DualSense's touchpad reaches the service on the onn box is not known. Visor already treats the pad as a pointer like device, so Android may deliver it as mouse movement and not as a touchpad. Visor handles both shapes (an absolute touchpad over its range, and relative mouse movement over one screen). If nothing arrives, hold the key and press the D-pad (up and down, or left and right, as DIRECTION says) to step the volume. That press is taken only while the key is held, and only while no touchpad source has been seen.
 
-To send real data: Setup, PAD, TOUCHPAD SEEN shows the source kind, the device name and the last position. The Gamepad test and controller report in the same tab list the device's sources too.
+To send real data: Setup, CONTROLS, ADVANCED, TOUCHPAD SEEN shows the source kind, the device name and the last position. The Gamepad test and controller report in Setup, SYSTEM, TESTS list the device's sources too.
 
 ## What could not be checked
 

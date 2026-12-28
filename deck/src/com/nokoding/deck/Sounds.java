@@ -16,7 +16,7 @@ import java.util.Arrays;
 /**
  * UI sounds. The built in pack is synthesized at runtime into tiny WAVs in the cache
  * folder (no audio files in the APK). User packs live in
- * getExternalFilesDir(null)/soundpacks/NAME/ and override events one by one.
+ * getExternalFilesDir(null)/soundpacks/NAME/ and override events one by one (the DeckThemes format, SoundMap).
  */
 final class Sounds {
     static final int N = SoundMap.EVENTS.length;
@@ -25,9 +25,14 @@ final class Sounds {
     private final Context ctx;
     private SoundPool pool;
     private final int[] builtin = new int[N], packIds = new int[N];
+    /** 2.40: the other files of an event that lists several (DeckThemes mappings); one plays at random. */
+    private final int[][] packMore = new int[N][];
+    private final java.util.Random pick = new java.util.Random();
     private final float[] packVol = new float[N];
     private final long[] lastPlay = new long[N];
     private int announceId;
+    /** 2.42: the file the review screen is playing. */
+    private int previewId;
     // 2.4: the PS overlay builds its pool when the menu opens, so its first sound may not be
     // loaded yet. playSoon() plays it as soon as the load finishes (if that is quick).
     private final android.util.SparseBooleanArray loaded = new android.util.SparseBooleanArray();
@@ -52,7 +57,8 @@ final class Sounds {
                     o.write(("Put each sound pack in its own folder here, or drop a .zip here.\n"
                             + "Visor unpacks zips on launch and on Reload packs (files at the zip root or in one folder).\n"
                             + "Name files after events: " + String.join(", ", SoundMap.EVENTS) + "\n"
-                            + "with .wav, .ogg or .mp3. Optional pack.json can rename files and set volume.\n")
+                            + "with .wav, .ogg, .mp3 or .m4a. DeckThemes AudioLoader (Steam Deck) packs work as they are.\n"
+                            + "Other file names are matched by their words, and you check the guesses on the TV.\n")
                             .getBytes(StandardCharsets.UTF_8));
                 }
             }
@@ -96,6 +102,7 @@ final class Sounds {
                     pendingEv = -1;
                     if (SystemClock.uptimeMillis() - pendingAt < 800) play(ev);
                 }
+                if (st == 0 && id == previewId && previewId != 0 && master > 0f) sp.play(id, master, master, 1, 0, 1f);
                 if (st == 0 && id == announceId && announceId != 0) {
                     announceId = 0;
                     play(SoundMap.PACK_LOADED);
@@ -123,6 +130,8 @@ final class Sounds {
         for (int i = 0; i < N; i++) {
             if (packIds[i] != 0) { try { pool.unload(packIds[i]); } catch (Throwable ignored) {} }
             packIds[i] = 0;
+            if (packMore[i] != null) for (int id : packMore[i]) { try { pool.unload(id); } catch (Throwable ignored) {} }
+            packMore[i] = null;
             packVol[i] = 1f;
         }
         pack = name == null ? "" : name;
@@ -139,20 +148,25 @@ final class Sounds {
                 String json = null;
                 File jf = new File(p, "pack.json");
                 if (jf.isFile() && jf.length() < 64 * 1024) json = readText(jf);
-                map = SoundMap.resolve(pack, p.list(), json);
+                map = SoundMap.resolve(pack, listFiles(p), json);
                 int loaded = 0;
                 for (int i = 0; i < N; i++) {
-                    String f = map.file[i];
-                    if (f == null) continue;
-                    File sf = new File(p, f);
-                    if (!sf.isFile() || sf.length() > MAX_FILE) continue;
-                    try {
-                        packIds[i] = pool.load(sf.getPath(), 1);
-                        packVol[i] = map.volume[i];
-                        if (packIds[i] != 0) loaded++;
-                    } catch (Throwable ignored) {
-                        packIds[i] = 0;
+                    if (map.files[i] == null) continue;
+                    int[] ids = new int[map.files[i].length];
+                    int n = 0;
+                    for (String f : map.files[i]) {
+                        File sf = new File(p, f);
+                        if (!sf.isFile() || sf.length() > MAX_FILE) continue;
+                        try {
+                            int id = pool.load(sf.getPath(), 1);
+                            if (id != 0) ids[n++] = id;
+                        } catch (Throwable ignored) {}
                     }
+                    if (n == 0) continue;
+                    packIds[i] = ids[0];
+                    packMore[i] = n > 1 ? Arrays.copyOfRange(ids, 1, n) : null;
+                    packVol[i] = map.volume[i];
+                    loaded++;
                 }
                 status = map.name.toUpperCase(java.util.Locale.ROOT) + "  " + loaded + "/" + N;
                 if (announce && packIds[SoundMap.PACK_LOADED] != 0) { announceId = packIds[SoundMap.PACK_LOADED]; announce = false; }
@@ -161,9 +175,47 @@ final class Sounds {
         if (announce) play(SoundMap.PACK_LOADED);
     }
 
+    /**
+     * 2.23.1 NOTE SOUND FILE: use one file from the sound pack folders for the note sound. spec is "pack/file"; empty or bad
+     * keeps what loadPack gave (the pack's note file or the built in tone). Call after loadPack.
+     * @return true when the file was loaded
+     */
+    boolean loadNoteFile(String spec) {
+        try {
+            if (pool == null || spec == null || spec.isEmpty()) return false;
+            File f = NoteSoundFile.resolve(packsDir(), spec);
+            if (f == null) return false;
+            int ev = SoundMap.NOTE;
+            if (packIds[ev] != 0) { try { pool.unload(packIds[ev]); } catch (Throwable ignored) {} }
+            packIds[ev] = pool.load(f.getPath(), 1);
+            packMore[ev] = null;
+            packVol[ev] = 1f;
+            return packIds[ev] != 0;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     String fileFor(int ev) {
         if (map != null && packIds[ev] != 0 && map.file[ev] != null) return map.file[ev];
         return "BUILT-IN";
+    }
+
+    /** A pack folder's files as relative paths, two folders deep, at most 256. */
+    static String[] listFiles(File dir) {
+        ArrayList<String> out = new ArrayList<>();
+        walk(dir, "", 0, out);
+        return out.toArray(new String[0]);
+    }
+
+    private static void walk(File dir, String prefix, int depth, ArrayList<String> out) {
+        File[] fs = dir.listFiles();
+        if (fs == null) return;
+        for (File f : fs) {
+            if (out.size() >= 256 || f.getName().startsWith(".")) continue;
+            if (f.isFile()) out.add(prefix + f.getName());
+            else if (depth < 2) walk(f, prefix + f.getName() + "/", depth + 1, out);
+        }
     }
 
     private static String readText(File f) {
@@ -178,6 +230,18 @@ final class Sounds {
     }
 
     void play(int ev) { play(ev, 1f); }
+
+    /** 2.42: plays one file, or with null Deck's own sound for the event. Mute is ignored, as in TEST SOUNDS. */
+    void preview(File f, int ev) {
+        ensure();
+        if (pool == null) return;
+        try {
+            if (previewId != 0) pool.unload(previewId);
+            previewId = 0;
+            if (f != null) previewId = pool.load(f.getPath(), 1);
+            else if (ev >= 0 && ev < N && builtin[ev] != 0) pool.play(builtin[ev], SoundMap.BUILTIN_VOL[ev] * master, SoundMap.BUILTIN_VOL[ev] * master, 1, 0, 1f);
+        } catch (Throwable ignored) {}
+    }
 
     private int idFor(int ev) {
         if (ev < 0 || ev >= N) return 0;
@@ -202,6 +266,10 @@ final class Sounds {
         if (now - lastPlay[ev] < (ev == SoundMap.TYPE_TICK ? 20 : 35)) return;
         lastPlay[ev] = now;
         int id = packIds[ev] != 0 ? packIds[ev] : builtin[ev];
+        if (packIds[ev] != 0 && packMore[ev] != null) {
+            int k = pick.nextInt(packMore[ev].length + 1);
+            if (k > 0) id = packMore[ev][k - 1];
+        }
         float v = (packIds[ev] != 0 ? packVol[ev] : SoundMap.BUILTIN_VOL[ev]) * master;
         if (id == 0 || v <= 0f) return;
         float r = rate >= 0.5f && rate <= 2f ? rate : 1f;
@@ -214,8 +282,10 @@ final class Sounds {
         pool = null;
         loaded.clear();
         pendingEv = -1;
+        previewId = 0;
         Arrays.fill(builtin, 0);
         Arrays.fill(packIds, 0);
+        Arrays.fill(packMore, null);
         pack = "";
         map = null;
         status = "BUILT-IN";

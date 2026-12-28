@@ -37,6 +37,8 @@ final class FocusFrame extends View {
     boolean effects = true;    // lock pulse (off with Reduce effects)
     boolean detail = true;     // glitch and sheen (off in lite mode)
     float cutBig = 0.13f, cutSmall = 0.035f;
+    /** 2.24: remote mode, a thicker outline and brackets and a brighter glow (no motion, so Reduce effects needs nothing). */
+    private boolean strong;
     String tag;
     private float cl, ct, cr, cb;
 
@@ -68,6 +70,13 @@ final class FocusFrame extends View {
         if (big == cutBig && small == cutSmall) return;
         cutBig = big;
         cutSmall = small;
+        rebuild();
+        invalidate();
+    }
+
+    void setStrong(boolean on) {
+        if (on == strong) return;
+        strong = on;
         rebuild();
         invalidate();
     }
@@ -137,9 +146,10 @@ final class FocusFrame extends View {
         Ui.cut(g1, cl - i1, ct - i1, cr + i1, cb + i1, big + i1 * 0.6f, small + i1 * 0.6f);
         Ui.cut(g2, cl - i2, ct - i2, cr + i2, cb + i2, big + i2 * 0.6f, small + i2 * 0.6f);
         Ui.cut(g3, cl - i3, ct - i3, cr + i3, cb + i3, big + i3 * 0.6f, small + i3 * 0.6f);
-        outline.setStrokeWidth(Ui.px(2.6f));
+        float sk = strong ? RemoteUi.FOCUS_SCALE : 1f;
+        outline.setStrokeWidth(Ui.px(2.6f) * sk);
         inner.setStrokeWidth(Math.max(1f, Ui.px(1f)));
-        bracket.setStrokeWidth(Ui.px(4f));
+        bracket.setStrokeWidth(Ui.px(4f) * sk);
         tagText.setTextSize(Ui.px(15));
         arcPaint.setStrokeWidth(Ui.px(5f));
         if (sheenShader == null) {
@@ -163,7 +173,7 @@ final class FocusFrame extends View {
         float k = closed(now);
         boolean animating = effects && dt < Math.max(LOCK_MS, SHEEN_MS) + 20;
 
-        float gl = 0.55f + 0.45f * k;
+        float gl = (0.55f + 0.45f * k) * (strong ? 1.8f : 1f);
         glow.setColor(Ui.alpha(t.a, 0.07f * gl)); glow.setStrokeWidth(Ui.px(13)); c.drawPath(g3, glow);
         glow.setColor(Ui.alpha(t.a, 0.16f * gl)); glow.setStrokeWidth(Ui.px(8));  c.drawPath(g2, glow);
         glow.setColor(Ui.alpha(t.a, 0.42f * gl)); glow.setStrokeWidth(Ui.px(3.5f)); c.drawPath(g1, glow);

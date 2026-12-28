@@ -68,6 +68,9 @@ public final class PsService extends AccessibilityService implements Engine.Host
     private PsGate gate;
     /** 2.6 button remap: decides every key the filter hands over while another app is in front. */
     private RemapGate remap;
+    /** 2.23 notifications: the cards. The card key gate runs before the remap gate. */
+    private NoteHub noteHub;
+    private NoteOverlay noteOverlay;
     private ComboGate combos;
     private boolean quietOpen;
     private String pendingWhat = "the PS menu";
@@ -79,6 +82,7 @@ public final class PsService extends AccessibilityService implements Engine.Host
         else if (key.equals(PREF_CAPTURE) && gate != null) gate.capture = sp.getBoolean(PREF_CAPTURE, true);
         else if (RemapPrefs.watches(key)) reloadRemap();
         else if ((key.startsWith("tv") || key.startsWith("sv"))) loadTouchVol();
+        else if (key.startsWith("remote")) RemoteBar.load(sp);   // 2.24
     };
 
     // only while the menu is open (or closing)
@@ -110,7 +114,13 @@ public final class PsService extends AccessibilityService implements Engine.Host
     protected void onServiceConnected() {
         try {
             prefs = getSharedPreferences("deck", MODE_PRIVATE);
+            LinkLog.processStart(this, "OVERLAY SERVICE");   // 2.29
+            InputWatch.init(prefs);
+            RemoteBar.load(prefs);   // 2.24
             gate = new PsGate(getPackageName());
+            noteHub = NoteHub.get(this);
+            noteOverlay = new NoteOverlay(this, noteHub);
+            noteHub.overlay = noteOverlay;
             remap = new RemapGate(getPackageName());
             combos = new ComboGate(getPackageName());
             reloadRemap();
@@ -120,14 +130,137 @@ public final class PsService extends AccessibilityService implements Engine.Host
             registerPackages();
             rebuildPass();
             live = this;
+            codeWindow = new CodeWindow(this);
+            CodeBoard.overlay(this, codeWindow);
+            AirControl.event(this, AirControl.EVENT_ASK, null);   // 2.46: a code or a session from before
             ProfileRunner pr = ProfileRunner.get(this);
             pr.serviceFeeds = true;
             pr.setServiceUi(profileUi);
             pr.startupRestore();
             loadTouchVol();
+            startDim();
+            music = new MusicScreen(this, prefs);
+            music.start();
+            HomeActivity front = HomeActivity.front;
+            if (front != null) {   // 2.47: Deck was already showing, maybe with its own control center open
+                front.closeQuick(false);
+                homeResumed();
+            }
         } catch (Throwable t) {
             live = null;
         }
+    }
+
+    // ------------------------------------------------------------------ 2.31 software dim
+
+    private void startDim() {
+        try {
+            DimHub hub = DimHub.get(this);
+            dimOv = new DimOverlay(this);
+            appLook = new AppLook(this);
+            hub.configListener = () -> { loadTouchVol(); if (appLook != null) appLook.poke(); };
+            hub.attachService(dimOv);
+            hub.start();
+            dimIn.load(hub, stickVol.holdKey);
+            applyMotion();
+            if (screenReceiver == null) {
+                screenReceiver = new BroadcastReceiver() {
+                    @Override public void onReceive(Context c, Intent i) {
+                        try {
+                            String a = i.getAction();
+                            if (Intent.ACTION_DREAMING_STARTED.equals(a)) dreaming = true;
+                            else if (Intent.ACTION_DREAMING_STOPPED.equals(a)) dreaming = false;
+                            else DimHub.get(PsService.this).onScreen(Intent.ACTION_SCREEN_ON.equals(a));
+                            if (music != null) {
+                                // 2.49: a screensaver shows its own music screen, and a screen that is off needs none
+                                if (Intent.ACTION_DREAMING_STARTED.equals(a)) music.close(true);
+                                else if (Intent.ACTION_SCREEN_OFF.equals(a)) music.close(false);
+                                else music.use();
+                            }
+                            if (appLook != null) appLook.poke();
+                        } catch (Throwable ignored) {}
+                    }
+                };
+                IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_ON);
+                f.addAction(Intent.ACTION_SCREEN_OFF);
+                f.addAction(Intent.ACTION_DREAMING_STARTED);   // 2.48: another app's screensaver is not looked at
+                f.addAction(Intent.ACTION_DREAMING_STOPPED);
+                registerReceiver(screenReceiver, f);
+            }
+            appLook.poke();
+        } catch (Throwable ignored) {}
+    }
+
+    /** 2.48: Deck's own things are up (or another screensaver): their movement is not the app's, so nothing is looked at. */
+    boolean lookBlocked() {
+        String fg = front();
+        NoteHub nh = noteHub;
+        return dreaming || MusicHub.screenUp || menu != null || keepView != null || HomeActivity.front != null || fg != null && fg.equals(getPackageName())
+                || CastState.NOW.castScreen() || CodeBoard.showing() || AdbLabRunner.keypadShowing()
+                || nh != null && (nh.showing() || nh.voice.active());
+    }
+
+    private void stopDim() {
+        try {
+            if (appLook != null) appLook.close();
+            appLook = null;
+            DimHub hub = DimHub.peek();
+            if (hub != null) { hub.configListener = null; if (dimOv != null) hub.detachService(dimOv); }
+            dimOv = null;
+            if (screenReceiver != null) unregisterReceiver(screenReceiver);
+        } catch (Throwable ignored) {}
+        screenReceiver = null;
+    }
+
+    /**
+     * 2.47: Deck's home was resumed. Android does not always send a window event for that, and a stale app in front
+     * made the service and Deck's window both answer one held key.
+     */
+    void homeResumed() {
+        PsGate g = gate;
+        if (g != null) g.setForeground(getPackageName());
+    }
+
+    // ------------------------------------------------------------------ 2.47 one control center
+
+    boolean menuUp() { return menu != null; }
+
+    boolean menuClosing() { return menu != null && menu.closing; }
+
+    /** A request from a key or a button: the one owner says whether to open, close or ignore it. */
+    void control(int kind, long press, boolean pad) {
+        HomeActivity front = HomeActivity.front;
+        int a = CcOwner.NOW.request(kind, press, true, front != null && front.windowCcOpen(), front != null && front.windowCcClosing(),
+                menu != null, menuClosing());
+        if (a == CcOwner.OPEN_OVERLAY) {
+            if (front != null) front.overlayCcOpens();
+            openFromRemap();
+            if (menu != null && pad) { menu.gamepad = true; menu.invalidate(); }
+        } else if (a == CcOwner.CLOSE_OVERLAY) {
+            closeMenu(true);
+        } else if (a == CcOwner.CLOSE_WINDOW && front != null) {
+            front.closeQuick(true);
+        }
+    }
+
+    /** 2.32: the package in front as the service last saw it, or null. For the LINK LOG line of a note, so a failure says what was on screen. */
+    String front() {
+        PsGate g = gate;
+        return g == null ? null : g.fg;
+    }
+
+    /** A game (an app Android marks as a game, or one the user marked) is in front: idle dim leaves it alone. */
+    boolean gameInFront() {
+        PsGate g = gate;
+        if (g == null) return false;
+        String fg = g.fg;
+        Set<String> p = g.pass;
+        return fg != null && !fg.equals(getPackageName()) && p != null && p.contains(fg);
+    }
+
+    /** The dim layer goes back on top after a menu or card window was added. */
+    void dimRaise() {
+        try { DimHub hub = DimHub.peek(); if (hub != null) hub.raise(); } catch (Throwable ignored) {}
     }
 
     @Override
@@ -147,6 +280,16 @@ public final class PsService extends AccessibilityService implements Engine.Host
 
     private void shutdown() {
         if (live == this) live = null;
+        if (codeWindow != null) {
+            CodeBoard.overlayGone(codeWindow);
+            codeWindow.remove();
+            codeWindow = null;
+        }
+        AdbLabRunner.stop();
+        if (music != null) music.destroy();
+        music = null;
+        stopDim();
+        try { NoteHub nh = noteHub; if (nh != null) { if (nh.overlay == noteOverlay) nh.overlay = null; nh.collapse(); } if (noteOverlay != null) noteOverlay.hide(); } catch (Throwable ignored) {}
         try { ProfileRunner pr = ProfileRunner.get(this); pr.serviceFeeds = false; pr.setServiceUi(null); } catch (Throwable ignored) {}
         try { if (prefs != null) prefs.unregisterOnSharedPreferenceChangeListener(prefListener); } catch (Throwable ignored) {}
         try { if (pkgReceiver != null) unregisterReceiver(pkgReceiver); } catch (Throwable ignored) {}
@@ -161,11 +304,50 @@ public final class PsService extends AccessibilityService implements Engine.Host
 
     /** Something went wrong: drop the menu and every half press, so no key stays swallowed. */
     private void fail() {
+        try { if (music != null) music.close(false); } catch (Throwable ignored) {}
         try { stickVol.release(); } catch (Throwable ignored) {}
+        try { DimHub dh = DimHub.peek(); if (dh != null) dimIn.release(dh); } catch (Throwable ignored) {}
         try { if (gate != null) gate.reset(); } catch (Throwable ignored) {}
         try { if (remap != null) remap.reset(); } catch (Throwable ignored) {}
         try { if (combos != null) combos.reset(); } catch (Throwable ignored) {}
         try { teardown(); } catch (Throwable ignored) {}
+    }
+
+    /** 2.49: MUSIC SCREEN AFTER, the music screen over an app. */
+    private MusicScreen music;
+    private boolean musicSticksOn;
+
+    /** 2.49: something that comes before the music screen needs the screen. */
+    void musicAway() { if (music != null) music.close(true); }
+
+    boolean dreaming() { return dreaming; }
+
+    /** 2.49: the PS menu, a prompt, a learn screen, a keypad, a voice reply or a note's card being used. */
+    boolean promptUp() {
+        NoteHub nh = noteHub;
+        return menu != null || keepView != null || AdbLabRunner.keypadShowing() || RemapLearnView.learning != null || TutorialView.mapping != null
+                || nh != null && (nh.voice.active() || nh.fly.active || nh.expanded);
+    }
+
+    /** Joystick events while the music screen is up: the pad's D-pad works it and the app underneath stays still. */
+    void musicSticks(boolean on) {
+        if (on == musicSticksOn) return;
+        musicSticksOn = on;
+        applyMotion();
+    }
+
+    // ------------------------------------------------------------------ AirPlay
+
+    /** 2.46: the AirPlay code card's window. */
+    private CodeWindow codeWindow;
+    private boolean codeSticks, codePushed;
+
+    /** 2.46: joystick events while a gamepad previews DISMISS on the code card. */
+    void noteCodeStick(boolean on) {
+        if (on == codeSticks) return;
+        codeSticks = on;
+        codePushed = false;
+        applyMotion();
     }
 
     // ------------------------------------------------------------------ pass-through set
@@ -233,8 +415,40 @@ public final class PsService extends AccessibilityService implements Engine.Host
 
     // ------------------------------------------------------------------ events
 
+    /** 2.67: who wants to hear of focus changes, while a phone is the keyboard. */
+    interface TextTap {
+        void event(AccessibilityEvent e);
+    }
+
+    private TextTap textTap;
+
+    /** Focus events are only asked of Android while someone listens: a small box does not need them. Main thread. */
+    void watchText(TextTap t) {
+        textTap = t;
+        focusEvents(true);
+    }
+
+    void unwatchText(TextTap t) {
+        if (textTap != t) return;
+        textTap = null;
+        focusEvents(false);
+    }
+
+    private void focusEvents(boolean on) {
+        try {
+            AccessibilityServiceInfo info = getServiceInfo();
+            if (info == null) return;
+            info.eventTypes = on ? info.eventTypes | AccessibilityEvent.TYPE_VIEW_FOCUSED : info.eventTypes & ~AccessibilityEvent.TYPE_VIEW_FOCUSED;
+            setServiceInfo(info);
+        } catch (Throwable ignored) {}
+    }
+
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
+        TextTap tap = textTap;
+        if (tap != null && e != null) {
+            try { tap.event(e); } catch (Throwable ignored) {}   // never the keys' problem
+        }
         try {
             if (gate == null || e == null || e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
             CharSequence pc = e.getPackageName();
@@ -247,15 +461,36 @@ public final class PsService extends AccessibilityService implements Engine.Host
                 if (cls == null || !HOME_CLASS.contentEquals(cls)) return;
             }
             if (pkg.equals(pendingLaunch)) launchSeen(true);
+            // 2.49: another app came to the front: it has the screen, and the idle time starts again
+            if (music != null && gate.fg != null && !pkg.equals(gate.fg)) { music.use(); music.close(true); }
             try { ProfileRunner.get(this).onForeground(pkg); } catch (Throwable ignored) {}
             if (!pkg.equals(getPackageName())) {
                 // 2.12 performance mode: a game came to the front (also when it was not started from Deck)
                 final String pm = PerfRunner.consider(this, prefs, pkg);
                 if (pm != null) h.post(() -> toast(pm));
             }
+            if (!pkg.equals(getPackageName())) { NoteHub nh = noteHub; if (nh != null && !nh.voice.active() && (nh.expanded || nh.fly.active)) { nh.collapse(); nh.changed(); } }
             if (gate.setForeground(pkg) && menu != null && !menu.closing && !(testMenu && pkg.equals(getPackageName()))) closeMenu(false);
         } catch (Throwable t) {
             fail();
+        }
+    }
+
+    private final SafeChord safeChord = new SafeChord();
+    private final Runnable safeChordDue = () -> {
+        if (!safeChord.due(SystemClock.uptimeMillis())) return;
+        safeChord.reset();
+        try { startActivity(new Intent(this, SafeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable ignored) {}
+    };
+
+    /** 2.40: only the held chords here. Back pressed many times is normal in other apps, so it counts inside Deck only. */
+    private void safeKey(KeyEvent e) {
+        boolean was = safeChord.armed();
+        if (e.getAction() == KeyEvent.ACTION_DOWN) safeChord.down(e.getKeyCode(), e.getRepeatCount(), e.getEventTime());
+        else safeChord.up(e.getKeyCode(), e.getEventTime());
+        if (safeChord.armed() != was) {
+            h.removeCallbacks(safeChordDue);
+            if (safeChord.armed()) h.postDelayed(safeChordDue, SafeChord.HOLD_MS + 50);
         }
     }
 
@@ -267,6 +502,29 @@ public final class PsService extends AccessibilityService implements Engine.Host
             int code = e.getKeyCode(), act = e.getAction();
             if (act != KeyEvent.ACTION_DOWN && act != KeyEvent.ACTION_UP) return false;
             boolean down = act == KeyEvent.ACTION_DOWN;
+            safeKey(e);   // 2.40: the emergency key works over any app
+            // 2.31: any key is someone being there (idle dim comes back), and the R1 hold gesture is tracked, never taking R1 itself
+            DimHub dim = DimHub.get(this);
+            dim.activity();
+            MusicScreen ms = music;
+            if (ms != null) {
+                ms.use();
+                if (ms.swallow(e)) return true;   // 2.49: the rest of a press the music screen took
+            }
+            if (dimIn.enabled()) {
+                boolean was = dimIn.held();
+                boolean takeR3 = dimIn.onKey(dim, e);
+                if (was != dimIn.held() && dimIn.stickOwned()) { applyMotion(); h.removeCallbacks(stickCheck); if (dimIn.held()) h.postDelayed(stickCheck, 5000); }
+                String fg0 = g.fg;
+                if (takeR3 && !(fg0 != null && fg0.equals(getPackageName()))) return true;   // inside Deck the window sees R3 too, and reads it for its own tap logic
+            }
+            // 2.23.1: every key the NOTE SCENE sees goes into NOTIFICATION LAB, before anything can take it
+            NoteHub nlog = noteHub;
+            if (down && nlog != null && nlog.sceneUp) nlog.logKey(e, "THE KEY FILTER");
+            InputWatch.trace(e, "SERVICE", "SAW (APP IN FRONT: " + (g.fg == null ? "UNKNOWN" : g.fg) + ", MENU " + (g.menuOpen ? "OPEN" : "CLOSED") + ")");
+            // 2.23: every key in every app says which device is in use, so the PS menu, the control center and the
+            // cards all follow the last input and not the key that happened to open them
+            if (down && e.getRepeatCount() == 0 && InputWatch.key(e, SystemClock.uptimeMillis(), true)) inputChanged();
             if (stickVol.enabled() && stickVol.onKey(e)) { applyMotion(); h.removeCallbacks(stickCheck); if (stickVol.held()) h.postDelayed(stickCheck, 5000); }   // 2.11: the hold key is tracked first, before anything can return early, and never taken
             if (code == KeyEvent.KEYCODE_BUTTON_MODE && down && !seenSvc) {
                 seenSvc = true;
@@ -276,12 +534,19 @@ public final class PsService extends AccessibilityService implements Engine.Host
                 // 2.17 HOME KEY CHECK: proof that the key filter really sees Home on this box
                 prefs.edit().putInt(PREF_HOME_N, prefs.getInt(PREF_HOME_N, 0) + 1).putLong(PREF_HOME_AT, System.currentTimeMillis()).apply();
             }
+            // 2.41 the tutorial's button drawing is open: the same, so a press jumps the highlight
+            TutorialView tm = TutorialView.mapping;
+            if (tm != null) {
+                if (down && e.getRepeatCount() == 0) tm.fromService(e);
+                return false;
+            }
             // 2.6 LEARN A BUTTON is open: report what the filter sees and take nothing
             RemapLearnView lv = RemapLearnView.learning;
             if (lv != null) {
                 if (down && e.getRepeatCount() == 0) lv.fromService(e);
                 return false;
             }
+            if (AdbLabRunner.key(e)) return true;   // 2.27 ADB LAB: the overlay keypad over Settings (only while it is up)
             if (keepView != null) {
                 // 2.8: the KEEP or REVERT prompt of a game profile owns A, B, OK and Back while it shows
                 if (down && e.getRepeatCount() == 0) {
@@ -290,14 +555,38 @@ public final class PsService extends AccessibilityService implements Engine.Host
                 }
                 return true;
             }
+            g.cast = CastState.NOW.castScreen();
+            if (menu != null && g.menuOpen && menuKeyWhileOpen(e, down, g)) return true;   // 2.47
+            // 2.47: a note's flyout over the control center's list has the keys, the menu has the rest
+            NoteHub lh = noteHub;
+            if (lh != null && g.menuOpen && !g.eaten(code) && lh.listKey(e, InputWatch.padKey(e))) return true;
+            // 2.47: OK on a tile with a hold acts on release
+            if (menu != null && g.menuOpen && !menu.closing) {
+                int held = menu.holdKey(code, down, e.getRepeatCount());
+                if (held == QuickMenu.KEY_TAP) h.post(() -> safe(() -> act(PsGate.OK)));
+                if (held != QuickMenu.KEY_NOT) return true;
+            }
+            if (!g.menuOpen) remoteHold(e, down, g);   // 2.24: hold the remote menu key to open the control center
             if (!g.menuOpen && touchVol.enabled() && touchVol.onKey(this, e)) return true;
+            // 2.46: the AirPlay code card first: Down previews and then dismisses, everything else goes on
+            if (!g.menuOpen && CodeBoard.key(e, false)) return true;
+            // 2.23: a notification card takes its keys here, before the remap decides anything. Back is never trapped (NoteGate).
+            NoteHub nh = noteHub;
+            if (nh != null && !g.menuOpen) {
+                String fg = g.fg;
+                boolean self = fg != null && fg.equals(getPackageName());
+                boolean takes = self || nh.sceneUp || nh.dreamUp;
+                boolean psOk = takes || (fg != null && !fg.equals(g.bypass) && (g.pass == null || !g.pass.contains(fg)));
+                if (nh.onKey(e, InputWatch.padKey(e), takes, psOk)) { InputWatch.trace(e, "SERVICE", "TAKEN BY A NOTIFICATION CARD"); return true; }
+            }
+            // 2.49: the music screen over an app. After the code card and the note cards, before the remap rules
+            if (ms != null && !g.menuOpen && ms.key(e, RemoteUi.enabled && RemoteCcKey.matchesKey(RemoteUi.menuKey, RemoteUi.learned, InputWatch.keyId(e)))) return true;
             // fast path: nothing open, not the PS button, not the end of a press Deck took.
             // 2.6: the remap decides here, and only here, while the PS menu is closed.
             if (!g.menuOpen && code != KeyEvent.KEYCODE_BUTTON_MODE && !g.eaten(code)) return remapKey(e, g, down);
             RemapGate rg = remap;
             if (g.menuOpen && rg != null && rg.busy()) rg.reset();
-            int src = e.getSource();
-            boolean pad = InputMode.has(src, InputDevice.SOURCE_GAMEPAD) || InputMode.has(src, InputDevice.SOURCE_JOYSTICK);
+            boolean pad = InputWatch.padKey(e);
             long now = SystemClock.uptimeMillis();
             boolean wasOpen = g.menuOpen;
             final int a = g.onKey(code, down, e.getRepeatCount(), pad, now);
@@ -306,12 +595,15 @@ public final class PsService extends AccessibilityService implements Engine.Host
                 h.postDelayed(killCheck, PsKill.HOLD_MS + 20);
             }
             if (a == PsGate.OPEN) {
+                InputWatch.trace(e, "SERVICE", "PS BUTTON OPENS THE PS MENU (DEVICE KIND " + (pad ? "PAD" : "REMOTE") + ")");
                 final int dev = e.getDeviceId(), vendor = vendorOf(e);
-                h.post(() -> safe(() -> openMenu(false, dev, vendor, pad)));
+                final long press = e.getDownTime();
+                h.post(() -> safe(() -> openByButton(press, dev, vendor, pad)));
             } else if (a != PsGate.PASS && a != PsGate.SWALLOW) {
-                h.post(() -> safe(() -> act(a)));
+                final boolean held = e.getRepeatCount() > 0, psKey = code == KeyEvent.KEYCODE_BUTTON_MODE;
+                h.post(() -> safe(() -> act(a, held, psKey)));
             } else if (a == PsGate.PASS && wasOpen && isVolume(code) && !down) {
-                h.postDelayed(() -> safe(() -> { if (menu != null) { menu.readVolume(); menu.invalidate(); } }), 250);
+                h.postDelayed(() -> safe(() -> { if (menu != null) { menu.refreshStates(); } }), 250);
             }
             return PsGate.consumes(a);
         } catch (Throwable t) {
@@ -321,6 +613,66 @@ public final class PsService extends AccessibilityService implements Engine.Host
     }
 
     // ------------------------------------------------------------------ 2.6 button remap
+
+    // ------------------------------------------------------------------ 2.24 remote menu key
+
+    private final RemoteCcKey ccKey = new RemoteCcKey();
+    private long ccPress;
+    private final Runnable ccHold = () -> safe(() -> {
+        PsGate g = gate;
+        if (g == null || !ccKey.due(SystemClock.uptimeMillis())) return;
+        String fg = CastState.NOW.castScreen() ? PsGate.CAST_SCREEN : g.fg;
+        if (fg == null || fg.equals(getPackageName())) return;   // inside Deck the window handles the key
+        KeyTrace.note(0, -1, 0, "", 0, true, "SERVICE", "HOLD TIME UP: CONTROL CENTER OPENS OVER " + fg);
+        control(CcOwner.TOGGLE, ccPress, false);
+    });
+
+    // 2.47: the menu key while the control center is up: a fresh hold closes it, a short press on home goes to Setup
+    private final RemoteCcKey ccOpenKey = new RemoteCcKey();
+    private long ccOpenPress;
+    private final Runnable ccOpenHold = () -> safe(() -> {
+        if (menu == null || !ccOpenKey.due(SystemClock.uptimeMillis())) return;
+        control(CcOwner.TOGGLE, ccOpenPress, false);
+    });
+
+    /** @return true when the event is the menu key and the open control center takes it. */
+    private boolean menuKeyWhileOpen(KeyEvent e, boolean down, PsGate g) {
+        int code = e.getKeyCode();
+        if (PsGate.consumes(PsGate.decide(code, true, true, g.fg, g.self, g.pass, true, g.bypass, g.capture))) return false;   // Menu and the PS button
+        boolean first = down && e.getRepeatCount() == 0;
+        if (down && !first) return ccOpenKey.holding() && RemoteCcKey.matchesKey(RemoteUi.menuKey, RemoteUi.learned, InputWatch.keyId(e));
+        int r = ccOpenKey.onKeyEv(RemoteUi.menuKey, RemoteUi.learned, InputWatch.keyId(e), down, first, menu != null && RemoteUi.live(), SystemClock.uptimeMillis());
+        if (r == RemoteCcKey.ARM) {
+            ccOpenPress = e.getDownTime();
+            h.postDelayed(ccOpenHold, RemoteCcKey.HOLD_MS + 10);
+            return true;
+        }
+        if (r != RemoteCcKey.DISARM) return false;
+        h.removeCallbacks(ccOpenHold);
+        HomeActivity front = HomeActivity.front;
+        if (!ccOpenKey.takeUpFired() && front != null && menu != null && !menu.closing) openSetup();   // as inside Deck's window
+        return true;
+    }
+
+    /** Arms or cancels the hold timer. The key is never taken: the app in front still gets it. */
+    private void remoteHold(KeyEvent e, boolean down, PsGate g) {
+        String fg = g.fg;
+        boolean outside = g.cast || (fg != null && !fg.equals(getPackageName()));
+        int r = ccKey.onKeyEv(RemoteUi.menuKey, RemoteUi.learned, InputWatch.keyId(e), down, e.getRepeatCount() == 0, outside && RemoteUi.live(), SystemClock.uptimeMillis());
+        if (r == RemoteCcKey.ARM) { ccPress = e.getDownTime(); h.postDelayed(ccHold, RemoteCcKey.HOLD_MS + 10); InputWatch.trace(e, "SERVICE", "REMOTE MENU KEY HOLD TIMER STARTED"); }
+        else if (r == RemoteCcKey.DISARM) h.removeCallbacks(ccHold);
+    }
+
+    /** The last input device changed kind: the open PS menu redraws with the right hints. */
+    private void inputChanged() {
+        NoteHub nh = noteHub;
+        if (nh != null && nh.showing()) nh.changed();
+        QuickMenu q = menu;
+        if (q == null || q.closing) return;
+        q.gamepad = InputTrack.gamepad();
+        q.style = InputTrack.padStyle();
+        q.invalidate();
+    }
 
     private void reloadRemap() {
         RemapGate rg = remap;
@@ -348,12 +700,17 @@ public final class PsService extends AccessibilityService implements Engine.Host
         int code = e.getKeyCode();
         long key = code == 0 ? RemapKey.pack(0, e.getScanCode(), vendorOf(e), productOf(e)) : RemapKey.pack(code, 0, 0, 0);
         if (!RemapKey.valid(key)) return false;
+        if (RemoteUi.enabled && RemoteCcKey.ruleYields(RemoteUi.menuKey, RemoteUi.learned, key, rg.table.get(key))) {
+            InputWatch.trace(e, "SERVICE", "REMAP RULE (SHORT: OPEN VISOR PS MENU) GIVES WAY TO REMOTE MENU KEY");
+            return false;
+        }
         if (fg.equals(getPackageName()) && !rg.holds(key)) return false;
         long now = SystemClock.uptimeMillis();
         // 2.9 combos first: the second button of a held pair is taken
         ComboGate cg = combos;
         if (cg != null && cg.table.size() > 0) {
             int c = cg.onKey(key, down, e.getRepeatCount(), now, fg);
+            if (c == ComboGate.ACT || c == ComboGate.SWALLOW) InputWatch.trace(e, "SERVICE", "TAKEN BY A REMAP COMBO");
             if (c == ComboGate.ACT) {
                 final int ca = cg.act;
                 final String carg = cg.arg;
@@ -367,10 +724,12 @@ public final class PsService extends AccessibilityService implements Engine.Host
         if (rg.busy()) armRemap(now);
         switch (r) {
             case RemapGate.SWALLOW:
+                InputWatch.trace(e, "SERVICE", "TAKEN BY A REMAP RULE (WAITING FOR THE UP OR A LONG PRESS)");
                 return true;
             case RemapGate.ACT: {
                 final int a = rg.act;
                 final String arg = rg.arg;
+                InputWatch.trace(e, "SERVICE", "TAKEN BY A REMAP RULE: " + RemapAction.name(a));
                 h.post(() -> safe(() -> runRemap(a, arg)));
                 return true;
             }
@@ -443,11 +802,14 @@ public final class PsService extends AccessibilityService implements Engine.Host
                 PerfRunner.toggle(prefs);
                 toast(PerfRunner.mode(prefs) == PerfMode.OFF ? "Performance mode off" : "Performance mode on");
                 break;
+            case RemapAction.BRIGHT_UP: DimHub.get(this).step(1); break;
+            case RemapAction.BRIGHT_DOWN: DimHub.get(this).step(-1); break;
+            case RemapAction.NIGHT_TOGGLE: DimHub.get(this).toggleNight(true); break;
             case RemapAction.APP: ok = launchPackage(arg); break;
             case RemapAction.DECK_HOME: ok = openDeck(null); break;
             case RemapAction.DECK_SETUP: ok = openDeck(DeckCmd.NAMES[DeckCmd.OPEN_SETUP]); break;
             case RemapAction.INPUT_PICKER: ok = openDeck(DeckCmd.NAMES[DeckCmd.OPEN_INPUTS]); break;
-            case RemapAction.DECK_PS: ok = openFromRemap(); break;
+            case RemapAction.DECK_PS: control(CcOwner.TOGGLE, 0, false); break;
             case RemapAction.PREV_APP: ok = previousApp(); break;
             case RemapAction.PLAY_PAUSE: case RemapAction.NEXT: case RemapAction.PREV: case RemapAction.STOP:
                 ok = RemapRunner.media(this, a);
@@ -461,7 +823,13 @@ public final class PsService extends AccessibilityService implements Engine.Host
         if (!ok) toast("Could not run " + RemapAction.name(a) + " from the remote button");
     }
 
-    private boolean launchPackage(String pkg) {
+    /** 2.58: the package in front, or null when not known. */
+    String frontPackage() { return gate == null ? null : gate.fg; }
+
+    /** 2.63: true for a package Deck treats as a game: Android's mark or the user's. */
+    boolean marked(String pkg) { return gate != null && gate.pass.contains(pkg); }
+
+    boolean launchPackage(String pkg) {
         if (!PsRules.plainPackage(pkg)) return false;
         Intent li = null;
         try {
@@ -489,6 +857,15 @@ public final class PsService extends AccessibilityService implements Engine.Host
         android.content.ComponentName cn = android.content.ComponentName.unflattenFromString(k);
         return cn != null && launchPackage(cn.getPackageName());
     }
+
+    /** 2.28: the package in front, for the notification hub (null when unknown). */
+    String fgPackage() { PsGate g = gate; return g == null ? null : g.fg; }
+
+    /** 2.28: the live remap rules, for the notification hub (which key opens the PS menu). */
+    RemapTable remapTable() { RemapGate rg = remap; return rg == null ? RemapTable.EMPTY : rg.table; }
+
+    /** 2.28: the notification hub saw the PS menu key held over a toast. Opens the PS menu over the app in front. */
+    void openMenuForNote(long press) { h.post(() -> safe(() -> control(CcOwner.OPEN, press, false))); }
 
     /** DECK_PS outside Deck: the PS menu over the app in front, without the OVERLAY TEST tag. */
     private boolean openFromRemap() {
@@ -541,10 +918,31 @@ public final class PsService extends AccessibilityService implements Engine.Host
     public void onMotionEvent(MotionEvent e) {
         try {
             if (e == null) return;
+            // 2.49: the music screen has the pad while it shows
+            if (music != null && music.up() && InputMode.has(e.getSource(), InputDevice.SOURCE_JOYSTICK) && menu == null) { music.motion(e); return; }
             // 2.10 stick volume: the right stick while the hold key is down
             if (stickVol.held() && !(menu != null && !menu.closing) && stickVol.onMotion(this, e)) return;
+            if (dimIn.stickOwned() && dimIn.held() && !(menu != null && !menu.closing) && dimIn.onMotion(DimHub.get(this), e)) return;   // 2.31
             // 2.8 touchpad volume: touchpad and pointer events, while it is switched on
             if (touchVol.enabled() && !InputMode.has(e.getSource(), InputDevice.SOURCE_JOYSTICK)) { touchVol.onMotion(this, e); return; }
+            if (codeSticks && !(menu != null && !menu.closing) && InputMode.has(e.getSource(), InputDevice.SOURCE_JOYSTICK)) {
+                boolean pushed = e.getAxisValue(MotionEvent.AXIS_HAT_Y) > 0.5f || e.getAxisValue(MotionEvent.AXIS_Y) > 0.6f;
+                if (pushed && !codePushed) CodeBoard.stickDown();
+                codePushed = pushed;
+                return;
+            }
+            // 2.40: a gamepad opened a note's flyout: the hat and the left stick pick its direction
+            NoteHub nf = noteHub;
+            if (menu != null && !menu.closing && nf != null && nf.listing() && InputMode.has(e.getSource(), InputDevice.SOURCE_JOYSTICK)) {
+                float fhx = e.getAxisValue(MotionEvent.AXIS_HAT_X), fhy = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
+                nf.flyStick(Math.abs(fhx) > 0.5f ? fhx : e.getAxisValue(MotionEvent.AXIS_X), Math.abs(fhy) > 0.5f ? fhy : e.getAxisValue(MotionEvent.AXIS_Y));
+                return;
+            }
+            if (flySticks && !(menu != null && !menu.closing) && nf != null && InputMode.has(e.getSource(), InputDevice.SOURCE_JOYSTICK)) {
+                float fhx = e.getAxisValue(MotionEvent.AXIS_HAT_X), fhy = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
+                nf.flyStick(Math.abs(fhx) > 0.5f ? fhx : e.getAxisValue(MotionEvent.AXIS_X), Math.abs(fhy) > 0.5f ? fhy : e.getAxisValue(MotionEvent.AXIS_Y));
+                return;
+            }
             if (menu == null || menu.closing) return;
             if (!InputMode.has(e.getSource(), InputDevice.SOURCE_JOYSTICK)) return;
             long now = SystemClock.uptimeMillis();
@@ -553,6 +951,7 @@ public final class PsService extends AccessibilityService implements Engine.Host
             float ry = e.getAxisValue(MotionEvent.AXIS_RZ);
             float vy = Math.abs(hy) > 0.5f ? hy : (Math.abs(ly) >= Math.abs(ry) ? ly : ry);
             float vx = Math.abs(hx) > 0.5f ? hx : lx;
+            if ((Math.abs(vy) > 0.5f || Math.abs(vx) > 0.5f) && InputWatch.motion(e, InputMode.GAMEPAD, now)) inputChanged();   // 2.23
             int dy = vert.feed(vy, now), dx = horiz.feed(vx, now);
             if (dy != 0) act(dy < 0 ? PsGate.MOVE_UP : PsGate.MOVE_DOWN);
             if (dx != 0) act(dx < 0 ? PsGate.LEFT : PsGate.RIGHT);
@@ -569,12 +968,21 @@ public final class PsService extends AccessibilityService implements Engine.Host
                 if (menu == null || menu.closing) return;
                 long now = SystemClock.uptimeMillis();
                 int dy = vert.poll(now), dx = horiz.poll(now);
-                if (dy != 0) act(dy < 0 ? PsGate.MOVE_UP : PsGate.MOVE_DOWN);
-                if (dx != 0) act(dx < 0 ? PsGate.LEFT : PsGate.RIGHT);
+                if (dy != 0) act(dy < 0 ? PsGate.MOVE_UP : PsGate.MOVE_DOWN, true, false);
+                if (dx != 0) act(dx < 0 ? PsGate.LEFT : PsGate.RIGHT, true, false);
                 if (vert.dir() != 0 || horiz.dir() != 0) h.postDelayed(this, 50);
             });
         }
     };
+
+    private boolean flySticks;
+
+    /** 2.40: joystick events while a gamepad has a note's flyout open. */
+    void noteFly(boolean on) {
+        if (on == flySticks) return;
+        flySticks = on;
+        applyMotion();
+    }
 
     /** Asks Android for raw joystick events only while the menu is open, so games keep their sticks. */
     private void captureSticks(boolean on) {
@@ -585,6 +993,20 @@ public final class PsService extends AccessibilityService implements Engine.Host
     }
 
     // ------------------------------------------------------------------ menu
+
+    /** The PS button over another app. The gate already counts the menu as open, so tell it when nothing opens. */
+    private void openByButton(long press, int device, int vendor, boolean pad) {
+        HomeActivity front = HomeActivity.front;
+        int a = CcOwner.NOW.request(CcOwner.TOGGLE, press, true, front != null && front.windowCcOpen(), front != null && front.windowCcClosing(),
+                menu != null, menuClosing());
+        if (a == CcOwner.OPEN_OVERLAY) {
+            openMenu(false, device, vendor, pad);
+            return;
+        }
+        if (a == CcOwner.CLOSE_OVERLAY) closeMenu(true);
+        else if (a == CcOwner.CLOSE_WINDOW && front != null) front.closeQuick(true);
+        if (gate != null && (menu == null || menu.closing)) gate.closed();
+    }
 
     /** Setup's TEST PS OVERLAY: opens the overlay over Deck itself. @return false if it could not. */
     boolean openTest() {
@@ -601,11 +1023,15 @@ public final class PsService extends AccessibilityService implements Engine.Host
     private void openMenu(boolean test, int device, int vendor, boolean pad) {
         if (gate == null) return;
         if (menu != null) {
-            if (menu.closing) teardown(); else return;
+            if (menu.closing) gate.closed();   // 2.47: nothing opens while one is closing
+            return;
         }
         if (!gate.menuOpen && !test) return;   // closed again before we got here
+        if (CastState.NOW.on) AirControl.event(this, AirControl.EVENT_ASK, null);   // 2.46: in case ":cast" died
         testMenu = test;
         menuDevice = device;
+        musicAway();   // 2.49: the menu comes first
+        if (noteHub != null) noteHub.menuOpened();
         Ui.loadFonts(getAssets());
         initMetrics();
         HomeActivity.themeFromPrefs(prefs);
@@ -654,7 +1080,8 @@ public final class PsService extends AccessibilityService implements Engine.Host
             safe(() -> {
                 if (menu == null || menu.closing) return;
                 int r = menu.hit(ev.getX(), ev.getY());
-                if (r >= 0) { menu.focusRow(r); act(PsGate.OK); }
+                if (noteHub != null && noteHub.listing()) noteHub.listCancel();   // 2.47
+                else if (r >= 0) { menu.focusRow(r); act(PsGate.OK); }
                 else if (r <= -QuickMenu.TAB_HIT) { if (menu.tabClick(-(r + QuickMenu.TAB_HIT))) play(SoundMap.TOGGLE); }
                 else if (r == -1) closeMenu(true);
             });
@@ -663,9 +1090,20 @@ public final class PsService extends AccessibilityService implements Engine.Host
         q.setOnHoverListener((v, ev) -> {
             if (menu != null && !menu.closing) {
                 int r = menu.hit(ev.getX(), ev.getY());
-                if (r >= 0 && menu.focusRow(r) && sounds != null) sounds.play(SoundMap.MOVE);
+                if (r >= 0 && (noteHub == null || !noteHub.listing()) && menu.focusRow(r) && sounds != null) sounds.play(SoundMap.MOVE);
             }
             return false;
+        });
+
+        q.setOnGenericMotionListener((v, ev) -> {
+            if (ev.getActionMasked() != MotionEvent.ACTION_SCROLL) return false;
+            safe(() -> {
+                if (menu == null || menu.closing) return;
+                float s = ev.getAxisValue(MotionEvent.AXIS_VSCROLL), across = ev.getAxisValue(MotionEvent.AXIS_HSCROLL);
+                float d = Math.abs(across) > Math.abs(s) ? across : -s;
+                if (d != 0 && menu.step(d > 0 ? 1 : -1)) play(SoundMap.MOVE);
+            });
+            return true;
         });
 
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
@@ -676,6 +1114,7 @@ public final class PsService extends AccessibilityService implements Engine.Host
                 PixelFormat.TRANSLUCENT);
         lp.setTitle("Visor PS menu");
         wm.addView(q, lp);
+        dimRaise();   // 2.31: the dim layer stays above the menu
         menu = q;
         if (test) gate.opened();
         q.startOpen(engine.now());
@@ -690,7 +1129,7 @@ public final class PsService extends AccessibilityService implements Engine.Host
     }
 
     @SuppressWarnings("deprecation")
-    private void initMetrics() {
+    void initMetrics() {
         int w = 1920, hh = 1080;
         try {
             WindowManager m = (WindowManager) getSystemService(WINDOW_SERVICE);
@@ -707,15 +1146,23 @@ public final class PsService extends AccessibilityService implements Engine.Host
         Ui.init(w, hh);
     }
 
-    private void act(int a) {
+    private void act(int a) { act(a, false, false); }
+
+    /** @param held a repeating key or stick. @param psKey the PS button itself, which always closes. */
+    private void act(int a, boolean held, boolean psKey) {
         QuickMenu q = menu;
         if (q == null || q.closing) {
             if (a == PsGate.CLOSE || a == PsGate.CLOSE_PASS) closeMenu(false);
             return;
         }
+        // 2.47: while a note's flyout is up, a leftover press or stick repeat does not move the list under it
+        NoteHub lh = noteHub;
+        if (lh != null && lh.listing() && a != PsGate.CLOSE && a != PsGate.CLOSE_PASS) return;
+        q.held = held;
         switch (a) {
             case PsGate.CLOSE:
-                if (q.back()) { play(SoundMap.BACK); break; }   // 2.8: B leaves the app actions page first
+                // 2.8: B leaves the app actions page first, 2.37: or lets go of a box. The gate thinks the menu closed, so tell it.
+                if (!psKey && q.back()) { gate.opened(); play(SoundMap.BACK); break; }
                 closeMenu(true);
                 break;
             case PsGate.TAB_PREV: case PsGate.TAB_NEXT:
@@ -725,18 +1172,33 @@ public final class PsService extends AccessibilityService implements Engine.Host
             case PsGate.CLOSE_PASS: closeMenu(false); break;
             case PsGate.MOVE_UP: case PsGate.MOVE_DOWN:
                 q.finishAnim();
-                if (q.move(a == PsGate.MOVE_UP ? -1 : 1)) play(SoundMap.MOVE);
+                if (q.move(a == PsGate.MOVE_UP ? -1 : 1)) play(q.sfx(SoundMap.MOVE));
                 break;
-            case PsGate.LEFT: case PsGate.RIGHT:
+            case PsGate.LEFT: case PsGate.RIGHT: {
                 q.finishAnim();
-                if (q.change(a == PsGate.LEFT ? -1 : 1)) play(SoundMap.TOGGLE);
+                // 2.47: remote mode's Right enters and Left goes back, the same as in Deck's window
+                int side = RemoteSideNav.act(RemoteUi.live(), a == PsGate.LEFT ? -1 : 1, q.sideKind(), q.atLeft(), q.atRight(), q.subPage(), q.onStrip());
+                if (side != RemoteSideNav.STEP) {
+                    if (held) break;
+                    if (side == RemoteSideNav.ENTER) { play(SoundMap.SELECT); q.ok(); }
+                    else if (q.back()) play(SoundMap.BACK);
+                    else closeMenu(true);
+                    break;
+                }
+                if (q.change(a == PsGate.LEFT ? -1 : 1)) play(q.sfx(SoundMap.TOGGLE));
                 break;
+            }
             case PsGate.OK:
                 q.finishAnim();
                 play(SoundMap.SELECT);
                 q.ok();
                 break;
+            case PsGate.NOTE_DELETE:
+                q.finishAnim();
+                if (q.deleteFocusedNote()) play(SoundMap.BACK);
+                break;
             case PsGate.SETUP:
+                if (q.optionsKey()) { play(SoundMap.SELECT); break; }   // 2.23: on NOTIFICATIONS it clears the list
                 openSetup();
                 break;
             default: break;
@@ -754,6 +1216,7 @@ public final class PsService extends AccessibilityService implements Engine.Host
         h.removeCallbacks(stickRepeat);
         QuickMenu q = menu;
         if (q == null || q.closing) return;
+        if (q.inNotes() && noteHub != null) noteHub.markAllRead();   // the list was on screen
         q.startClose(engine != null ? engine.now() : SystemClock.uptimeMillis());
         if (sound) play(q.fa.p.instant ? SoundMap.MENU_CLOSE : SoundMap.FLYOUT_CLOSE);
         if (q.gone()) teardown();
@@ -775,6 +1238,7 @@ public final class PsService extends AccessibilityService implements Engine.Host
         h.removeCallbacks(safetyTeardown);
         h.removeCallbacks(stickRepeat);
         QuickMenu q = menu;
+        if (q != null && noteHub != null) noteHub.menuClosed();
         menu = null;
         testMenu = false;
         if (q != null && wm != null) { try { wm.removeViewImmediate(q); } catch (Throwable ignored) {} }
@@ -815,7 +1279,7 @@ public final class PsService extends AccessibilityService implements Engine.Host
             return ic;
         }
         @Override public String foreground() {
-            String fg = gate == null ? null : gate.fg;
+            String fg = gate == null || CastState.NOW.castScreen() || HomeActivity.front != null ? null : gate.fg;
             return fg == null || fg.equals(getPackageName()) ? null : fg;
         }
         @Override public boolean service() { return true; }
@@ -834,17 +1298,33 @@ public final class PsService extends AccessibilityService implements Engine.Host
         }
         @Override public void setup() { openSetup(); }
         @Override public void close() { closeMenu(true); }
-        @Override public boolean live() { return false; }
+        @Override public void wifiPassword(String ssid, String type) {
+            WifiHost.ask(ssid, type);
+            HomeActivity front = HomeActivity.front;
+            if (front != null) { closeMenu(false); front.showWifiAsk(); return; }
+            startThenClose(() -> startActivity(new Intent(PsService.this, HomeActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)));
+        }
+        // 2.47: with Deck's home behind the menu, its own screens work as they did when the menu was drawn in it
+        @Override public boolean live() { return HomeActivity.front != null; }
         @Override public boolean liveOn(String id) { return false; }
         @Override public String liveText(String id) { return null; }
-        @Override public String liveAct(String id) { return null; }
+        @Override public String liveAct(String id) {
+            HomeActivity front = HomeActivity.front;
+            if (front != null && id.equals("d.saver")) { closeMenu(false); front.saverFromCc(); }
+            return null;
+        }
         @Override public String profile(String pkg) {
+            HomeActivity front = HomeActivity.front;
+            if (front != null) { closeMenu(false); front.profileFromCc(pkg); return null; }
             GameProfiles.Profile g = ProfileRunner.get(PsService.this).profiles().get(pkg);
-            if (g == null) return "NO PROFILE: SET ONE IN VISOR, SETUP, SYSTEM";
+            if (g == null) return "NO PROFILE: SET ONE IN VISOR → SETUP → APPS AND GAMES";
             if (g.method != GameProfiles.M_DISPLAY_DECK) return ProfileCmd.adb(ProfileCmd.on(g.method, pkg, g.scalePct, DisplayState.parse(prefs.getString(ProfileRunner.PREF_ORIG, "")))[0]);
             return ProfileRunner.get(PsService.this).toggle(pkg);
         }
         @Override public String profileQuick() {
+            HomeActivity front = HomeActivity.front;
+            if (front != null) { closeMenu(false); front.profileFromCc(null); return null; }
             String fg = gate == null ? null : gate.fg;
             if (fg == null || fg.equals(getPackageName())) return "OPEN AN APP FIRST";
             return ProfileRunner.get(PsService.this).toggle(fg);
@@ -856,6 +1336,8 @@ public final class PsService extends AccessibilityService implements Engine.Host
         }
         @Override public String restartDeck() {
             closeMenu(false);
+            HomeActivity front = HomeActivity.front;
+            if (front != null) { front.recreate(); return null; }
             RemapRunner.deck(PsService.this, null);
             return null;
         }
@@ -910,6 +1392,7 @@ public final class PsService extends AccessibilityService implements Engine.Host
         String pkg = fsPkg;
         fsPkg = null;
         if (msg != null) toast(msg);
+        if (pkg != null) MeterPlan.closed();
         if (pkg != null) h.postDelayed(() -> safe(() -> performGlobalAction(GLOBAL_ACTION_HOME)), 700);
     }
 
@@ -945,6 +1428,7 @@ public final class PsService extends AccessibilityService implements Engine.Host
         @Override public void showKeep(GameProfiles.Profile pr) {
             safe(() -> {
                 if (keepView != null) return;
+                musicAway();
                 if (wm == null) wm = (WindowManager) getSystemService(WINDOW_SERVICE);
                 Ui.loadFonts(getAssets());
                 initMetrics();
@@ -960,12 +1444,15 @@ public final class PsService extends AccessibilityService implements Engine.Host
                 lp.setTitle("Visor keep display");
                 wm.addView(k, lp);
                 keepView = k;
+                DimHub.get(PsService.this).keepUp = true;
+                dimRaise();
             });
         }
         @Override public void keepTick(int seconds) { if (keepView != null) keepView.setSeconds(seconds); }
         @Override public void hideKeep() {
             KeepView k = keepView;
             keepView = null;
+            DimHub.get(PsService.this).keepUp = false;
             if (k != null && wm != null) { try { wm.removeViewImmediate(k); } catch (Throwable ignored) {} }
         }
         @Override public void toast(String t) { PsService.this.toast(t); }
@@ -976,11 +1463,19 @@ public final class PsService extends AccessibilityService implements Engine.Host
     private final TouchVolInput touchVol = new TouchVolInput();
     private final StickVolInput stickVol = new StickVolInput();
     private boolean sticksOn;
+    /** 2.31 software dim: the layer and the bar as service windows, and the R1 hold gesture. */
+    private DimOverlay dimOv;
+    private final DimInput dimIn = new DimInput();
+    private BroadcastReceiver screenReceiver;
+    /** 2.48: UNDIM ON MOVEMENT: ALL APPS. */
+    private AppLook appLook;
+    private boolean dreaming;
 
     private void loadTouchVol() {
         if (prefs == null) return;
         touchVol.load(prefs);
         stickVol.load(prefs);
+        dimIn.load(DimHub.get(this), stickVol.holdKey);
         applyMotion();
     }
 
@@ -988,7 +1483,7 @@ public final class PsService extends AccessibilityService implements Engine.Host
     private final Runnable stickCheck = new Runnable() {
         @Override public void run() {
             safe(() -> {
-                if (stickVol.held()) h.postDelayed(this, 5000);
+                if (stickVol.held() || dimIn.held()) h.postDelayed(this, 5000);
                 else applyMotion();
             });
         }
@@ -1004,8 +1499,8 @@ public final class PsService extends AccessibilityService implements Engine.Host
             // key up that follows can then be lost, which made a hold key act like a toggle. So with stick volume or
             // touchpad volume on, a source no game pad produces (a trackball) stays requested all the time, and only
             // the joystick part comes and goes with the hold key. That keeps the feature set the same.
-            int base = stickVol.enabled() || touchVol.enabled() ? InputDevice.SOURCE_TRACKBALL : 0;
-            int rest = (sticksOn || stickVol.held() ? InputDevice.SOURCE_JOYSTICK : 0) | (touchVol.enabled() ? TouchVolInput.sources() : 0);
+            int base = stickVol.enabled() || touchVol.enabled() || dimIn.stickOwned() ? InputDevice.SOURCE_TRACKBALL : 0;
+            int rest = (sticksOn || flySticks || stickVol.held() || codeSticks || musicSticksOn || (dimIn.stickOwned() && dimIn.held()) ? InputDevice.SOURCE_JOYSTICK : 0) | (touchVol.enabled() ? TouchVolInput.sources() : 0);
             if (!setSources(info, base | rest) && base != 0) setSources(info, rest);   // if Android refuses the placeholder, go without it
         } catch (Throwable ignored) {}
     }
@@ -1047,7 +1542,7 @@ public final class PsService extends AccessibilityService implements Engine.Host
         pendingWhat = "the PS menu";
         h.removeCallbacks(launchCheck);
         prefs.edit().putString(PREF_LAUNCH, ok ? "ok" : "blocked").apply();
-        if (!ok) toast("Android did not open " + (label == null ? "the app" : label) + " from " + what + ". Setup, PAD, PS OVERLAY has the details.");
+        if (!ok) toast("Android did not open " + (label == null ? "the app" : label) + " from " + what + ". Setup → CONTROLS → ADVANCED → PS BUTTON STATUS has the details.");
     }
 
     void openSetup() {
@@ -1065,6 +1560,18 @@ public final class PsService extends AccessibilityService implements Engine.Host
         }
         play(SoundMap.SELECT);
         closeMenu(false);
+    }
+
+    /** 2.23: opens the control center on its NOTIFICATIONS section (the card's list shortcut). */
+    void openNotes() {
+        h.post(() -> safe(() -> {
+            if (menu == null) control(CcOwner.OPEN, 0, InputTrack.gamepad());
+            QuickMenu q = menu;
+            if (q != null && !q.closing) {
+                q.gotoSection(CcModel.NOTES);
+                NoteHub.get(this).markAllRead();
+            }
+        }));
     }
 
     private void toast(String s) {

@@ -96,7 +96,7 @@ final class TutorialModel {
 
         new Lesson("psmenu", "THE PS MENU", new String[]{
             "Press the PS button to open the control center.",
-            "It has sections: QUICK, APPS, DISPLAY, CONTROLLER, SOUND, SYSTEM.",
+            "It has sections: QUICK, APPS, SYSTEM, NOTIFICATIONS.",
             "L1 and R1 change the section. B closes it.",
             "Inside Visor it works with nothing else turned on.",
             "Over other apps it needs the overlay service, set up with adb.",
@@ -114,19 +114,25 @@ final class TutorialModel {
         }, none(), false),
 
         new Lesson("remap", "REMAPPING BUTTONS", new String[]{
-            "In Setup, REMAP, the spare remote buttons can run actions.",
-            "Pick a button, then set a short press and a long press action.",
+            "In Setup → CONTROLS, the spare remote buttons can run actions.",
+            "Open ADVANCED, pick a button, set a short and a long press.",
             "LEARN A BUTTON finds any button, even ones Visor does not know.",
             "A remap runs an action. It never presses another button.",
             "A remapped button stops doing its old job.",
             "In other apps it needs the overlay service."
         }, none(), false),
 
+        new Lesson("map", "MAP THIS BUTTON TO WHAT?", new String[]{
+            "A drawing of your remote. The D-pad moves the highlight.",
+            "OK picks a button, or press the real one to jump to it.",
+            "Pick an action and it is saved as a normal remap."
+        }, none(), false),
+
         new Lesson("combos", "COMBOS", new String[]{
             "A combo uses two controller buttons together.",
             "Hold the first button, then press the second.",
             "The first button still goes to the app. Only the second is taken.",
-            "Make one in Setup, REMAP, COMBOS.",
+            "Make one in Setup → CONTROLS → COMBOS.",
             "Allowed: X, Y, L1, R1, L2, R2, the stick clicks, Create, Options.",
             "Combos follow REMAP IN GAMES, so games keep their buttons."
         }, new Try(COMBO, new int[]{BUTTON_X, BUTTON_Y},
@@ -137,7 +143,7 @@ final class TutorialModel {
             "Hold Back for 6 seconds. It clears the D-pad, OK and Back remaps.",
             "Hold the PS button for 4 seconds in an app. The app keeps it.",
             "Pad tests: hold B 1.5 s, or Start and Select for 2 seconds.",
-            "Setup, REMAP, RESET ALL REMAPS clears every remap. Press OK twice.",
+            "Setup → CONTROLS → ADVANCED → RESET ALL REMAPS clears all remaps.",
             "Picture looks wrong? Use RESTORE DISPLAY in Setup or the PS menu.",
             "From a phone: adb shell wm size reset, then wm density reset.",
             "Or send deck_cmd restore_display to Visor. See docs/game-profiles.md."
@@ -145,7 +151,7 @@ final class TutorialModel {
 
         new Lesson("profiles", "GAME PROFILES", new String[]{
             "A game profile lowers the picture size for one heavy game.",
-            "Set one up in Setup, SYSTEM, GAME PROFILES, ADD A PROFILE.",
+            "Set one up in Setup → APPS AND GAMES → GAME PROFILES.",
             "It helps the GPU. It does not help memory.",
             "The first time, a prompt asks KEEP IT or PUT IT BACK.",
             "With no answer in 15 seconds it puts the picture back.",
@@ -155,24 +161,33 @@ final class TutorialModel {
 
         new Lesson("touchpad", "TOUCHPAD VOLUME", new String[]{
             "Change the volume with the DualSense touchpad.",
-            "Turn it on in Setup, PAD, TOUCHPAD VOLUME. It is off by default.",
+            "Turn it on in Setup → CONTROLS → TOUCHPAD VOLUME. Off by default.",
             "Hold the key you chose, then drag a finger on the touchpad.",
             "Up is louder. You pick the key, direction and speed in Setup.",
             "If the box hides the touchpad, hold the key and press the D-pad.",
             "Whether the touchpad reaches Visor on this box is not known.",
-            "No touchpad? Try Setup, PAD, STICK VOLUME: spin the right stick."
+            "No touchpad? Try STICK VOLUME in CONTROLS: spin the right stick."
         }, none(), true),
 
         new Lesson("look", "MAKE IT YOURS", new String[]{
-            "Setup, LOOK has the wallpaper, the clock and the screensaver.",
+            "Setup → SYSTEM → LOOK has the wallpaper, clock and screensaver.",
             "CLOCK SECONDS adds seconds to the clock.",
             "Pick a wallpaper and a screensaver style there.",
-            "On a slow box, turn on REDUCE EFFECTS in MOTION.",
+            "On a slow box, turn on REDUCE EFFECTS in LOOK.",
             "It cuts the heavy motion and keeps everything working."
         }, none(), false),
 
+        new Lesson("airplay", "CASTING", new String[]{
+            "Your phone can AirPlay to this TV, and Windows can use Win+K.",
+            "ALWAYS ON keeps AirPlay running in the background.",
+            "CONTROL CENTER TOGGLE runs it only when you switch it on.",
+            "Turn on Windows in Setup → SYSTEM → CASTING. It needs ADB set up.",
+            "Netflix and Apple TV app video can't be received.",
+            "UP and DOWN pick AirPlay. OK saves. RIGHT skips."
+        }, none(), false),
+
         new Lesson("done", "THAT IS IT", new String[]{
-            "You can see this again in Setup, SYSTEM, TUTORIAL.",
+            "You can see this again in Setup → SYSTEM → TUTORIAL.",
             "From a phone you can open it with adb:",
             "adb shell am start -n com.nokoding.deck/.HomeActivity",
             "--es deck_cmd open_tutorial",
@@ -181,25 +196,42 @@ final class TutorialModel {
         }, none(), false),
     };
 
+    /** 2.44: false in the public build, which has no AirPlay receiver; the lesson is then left out. */
+    private static boolean airPlay = true;
+
+    static void airPlay(boolean present) {
+        airPlay = present;
+    }
+
+    private static Lesson[] listed() {
+        if (airPlay) return LESSONS;
+        Lesson[] out = new Lesson[LESSONS.length - 1];
+        int n = 0;
+        for (Lesson l : LESSONS) if (!"airplay".equals(l.id)) out[n++] = l;
+        return out;
+    }
+
     static int count() {
-        return LESSONS.length;
+        return airPlay ? LESSONS.length : LESSONS.length - 1;
     }
 
     /** The lesson at index i, or null when i is out of range. */
     static Lesson get(int i) {
-        return i >= 0 && i < LESSONS.length ? LESSONS[i] : null;
+        Lesson[] all = listed();
+        return i >= 0 && i < all.length ? all[i] : null;
     }
 
     /** The lesson with this id, or null when there is none. */
     static Lesson byId(String id) {
         int i = indexOf(id);
-        return i < 0 ? null : LESSONS[i];
+        return i < 0 ? null : get(i);
     }
 
     /** Index of the lesson with this id, or -1. */
     static int indexOf(String id) {
         if (id == null) return -1;
-        for (int i = 0; i < LESSONS.length; i++) if (LESSONS[i].id.equals(id)) return i;
+        Lesson[] all = listed();
+        for (int i = 0; i < all.length; i++) if (all[i].id.equals(id)) return i;
         return -1;
     }
 

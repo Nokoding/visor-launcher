@@ -2,8 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     package="com.nokoding.deck"
-    android:versionCode="24"
-    android:versionName="2.20-beta">
+    android:versionCode="81"
+    android:versionName="2.67">
 
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34" />
 
@@ -35,6 +35,45 @@
     <!-- No android.permission.LIGHTS: it is not defined by the platform (checked in the Android 14
          and main framework manifests), and the InputDevice lights calls have no permission check. -->
 
+    <!-- VISOR_NET:BEGIN 2.23 notifications. Private builds only: tools/build.sh removes everything between these two
+         markers when it is run with VISOR_NET=0 (the public build). That drops the INTERNET permission, the wake permissions
+         and the notification listener with the LAN receiver inside it. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- 2.45: the Miracast receiver answers mDNS for its own host name -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- a box on Ethernet casts too -->
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
+    <!-- 2.29 LINK KEEP ALIVE (same private markers): a quiet foreground service keeps the phone receiver's process at a higher priority
+         while the TV idles, the boot permission starts the receiver after a reboot. All normal permissions, granted at install. The
+         foreground service type is specialUse, with its own permission, because none of the listed types fits a LAN receiver. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Android 14 needs the TURN_SCREEN_ON app op for ACQUIRE_CAUSES_WAKEUP to wake the screen. Not granted at install:
+         adb shell appops set com.nokoding.deck TURN_SCREEN_ON allow -->
+    <uses-permission android:name="android.permission.TURN_SCREEN_ON" tools:ignore="ProtectedPermissions" />
+    <!-- 2.25 self update (private build only, same markers). REQUEST_INSTALL_PACKAGES lets Deck install the APK it downloaded
+         (the box may also need: adb shell appops set com.nokoding.deck REQUEST_INSTALL_PACKAGES allow).
+         UPDATE_PACKAGES_WITHOUT_USER_ACTION lets Android 12 and newer skip its confirm screen when it allows it. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- 2.38 voice reply (private build only, same markers). Asked at runtime, or:
+         adb shell pm grant com.nokoding.deck android.permission.RECORD_AUDIO -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- 2.49 MUSIC BARS REAL (private build only, same markers): Android asks for this, beside the microphone permission,
+         before an app may read the levels of what the TV plays. Granted on install, nothing is recorded or changed. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- 2.47 the Bluetooth tile (private build only, same markers): names what is connected, Android 12 and up. Asked at
+         runtime, or: adb shell pm grant com.nokoding.deck android.permission.BLUETOOTH_CONNECT -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- 2.61 IPHONE ALERTS TEST (private build only, same markers): find an iPhone or iPad, or show this TV to it. Asked at
+         runtime by the test. Android counts all three as one permission, Nearby devices. Never used for a location. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" tools:targetApi="s" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <!-- VISOR_NET:END -->
+
     <!-- Android 11+ package visibility: only what a launcher needs. -->
     <queries>
         <intent>
@@ -65,8 +104,11 @@
         android:banner="@drawable/banner"
         android:theme="@style/DeckTheme"
         android:allowBackup="false"
+        android:rollbackDataPolicy="retain"
         android:supportsRtl="false"
         android:hardwareAccelerated="true"
+        android:extractNativeLibs="false"
+        android:networkSecurityConfig="@xml/network_security"
         android:enableOnBackInvokedCallback="false">
 
         <activity
@@ -89,6 +131,23 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- 2.40: the SAFE MENU (ROLL BACK, settings, Google TV home, restart). Its own task, so it opens over a broken home
+             screen. Exported so a phone can open it with adb. Every action needs a press on the TV. -->
+        <!-- 2.59: the test picture for the night light's color methods -->
+        <activity
+            android:name=".NightTestActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|uiMode"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+
+        <activity
+            android:name=".SafeActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.nokoding.deck.safe"
+            android:excludeFromRecents="true" />
 
         <!-- 2.4: the PS menu over other apps. Off until the user enables it over adb
              (docs/ps-menu.md). Only the system can bind it: BIND_ACCESSIBILITY_SERVICE is
@@ -124,5 +183,158 @@
                 android:name="android.service.dream"
                 android:resource="@xml/deck_dream" />
         </service>
+
+        <!-- VISOR_NET:BEGIN 2.23: reads the notifications of the apps on the TV, and runs the LAN receiver for Visor Link.
+             Only the system can bind it (BIND_NOTIFICATION_LISTENER_SERVICE). It does nothing until it is granted over adb
+             (docs/notifications.md): adb shell cmd notification allow_listener com.nokoding.deck/com.nokoding.deck.DeckNoteService -->
+        <!-- 2.43 voice reply: asks for the microphone from a note's flyout. -->
+        <!-- 2.47: asks for the Bluetooth permission from the control center's tile. -->
+        <activity
+            android:name=".BtAskActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <activity
+            android:name=".MicAskActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <service
+            android:name=".DeckNoteService"
+            android:exported="true"
+            android:label="@string/note_service_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- 2.29 LINK KEEP ALIVE: the quiet foreground service that keeps the receiver's process alive while the TV idles, and the receiver that
+             starts the phone link after a boot or an update. Neither is exported. Private build only (same markers). -->
+        <service
+            android:name=".LinkKeepService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Receiver for notes from the user's paired phone on the local network, and alerts from a paired iPhone or iPad over Bluetooth LE, kept running while the TV idles" />
+        </service>
+        <receiver
+            android:name=".LinkBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 2.44 AirPlay (private build only, same markers). Both run in the ":cast" process, which exists only while casting
+             is on. The service holds the receiver (native code in libdeckair.so) and announces it on the network; the activity shows the
+             mirror, the video, the NOW PLAYING card and the code. Not exported. Docs: docs/airplay.md. -->
+        <!-- 2.53: the card that lets a paired phone run commands. Only the remote or a gamepad answers it. Not exported. -->
+        <activity
+            android:name=".TvAdbAskActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.nokoding.deck.phoneadb"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
+        <!-- 2.65: the card that lets a paired phone run TV STEPS. Only the remote or a gamepad answers it. Not exported. -->
+        <activity
+            android:name=".TvStepAskActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.nokoding.deck.tvsteps"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
+        <!-- 2.62: the card that lets a paired phone be the mouse and keyboard. Only the remote or a gamepad answers it. Not exported. -->
+        <activity
+            android:name=".VmkAskActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.nokoding.deck.control"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
+        <!-- 2.63 PLAY ON TV: may it play, which player, where to get one. See through, so what is below is only paused. Not exported. -->
+        <activity
+            android:name=".PtvActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.nokoding.deck.play"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" />
+        <!-- 2.55: the card that lets a paired phone sign the TV in to Spotify. Only the remote or a gamepad answers it. Not exported. -->
+        <activity
+            android:name=".SpotAskActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.nokoding.deck.spotify"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
+        <!-- 2.61 IPHONE ALERTS TEST, since 2.64 also the pairing screen of IPHONE AND IPAD ALERTS. Not exported. -->
+        <activity
+            android:name=".AncsTestActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
+        <!-- 2.52 CAST CHECK: decodes Deck's own test clips and measures. In Deck's own process, not exported. -->
+        <activity
+            android:name=".CastCheckActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
+        <activity
+            android:name=".MirrorActivity"
+            android:process=":cast"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity="com.nokoding.deck.airplay"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" />
+        <service
+            android:name=".AirPlayService"
+            android:process=":cast"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="AirPlay receiver on the home network, switched on by the user" />
+        </service>
+        <!-- 2.45 MIRACAST over the home network (Windows Win+K), in the same process. The receiver that starts its beacon
+             through Deck's adb client runs in Deck's own process. Neither is exported. Private build only. -->
+        <service
+            android:name=".MiceService"
+            android:process=":cast"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Miracast receiver on the home network, switched on by the user" />
+        </service>
+        <!-- 2.46: the casting process tells the main process about the AirPlay code and a screen to open. Not exported. -->
+        <receiver android:name=".CastBridge" android:exported="false" />
+        <receiver
+            android:name=".MiceBeaconStarter"
+            android:exported="false" />
+
+        <!-- 2.25: the installer's answer, and the restart after an update replaced Deck. Not exported. Private build only. -->
+        <receiver
+            android:name=".UpdateReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <!-- VISOR_NET:END -->
     </application>
 </manifest>
