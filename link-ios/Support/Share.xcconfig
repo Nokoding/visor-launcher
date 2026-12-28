@@ -12,8 +12,8 @@ SWIFT_APPROACHABLE_CONCURRENCY = YES
 CODE_SIGN_STYLE = Automatic
 LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks @executable_path/../../Frameworks
 SKIP_INSTALL = YES
-// it opens the app for a video, with a call Apple does not promise for extensions
-APPLICATION_EXTENSION_API_ONLY = NO
+// Xcode 27 wants this for every app extension
+APPLICATION_EXTENSION_API_ONLY = YES
 
 GENERATE_INFOPLIST_FILE = YES
 INFOPLIST_FILE = Support/Share-Info.plist

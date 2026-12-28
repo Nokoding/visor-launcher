@@ -1,8 +1,5 @@
 import Foundation
 import Testing
-#if canImport(FoundationNetworking)
-import FoundationNetworking
-#endif
 #if canImport(Darwin)
 import Darwin
 #else
@@ -93,8 +90,7 @@ final class Origin: @unchecked Sendable {
             let n = lock.withLock { live += 1; return live }
             list("#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:\(n)\n#EXT-X-KEY:METHOD=AES-128,URI=\"key\"\n#EXTINF:4,\ns\(n).ts\n#EXTINF:4,\ns\(n + 1).ts\n")
         case "/chunked":
-            _ = Wire.write(c, Data("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n3\r\nabc\r\n2;x=1\r\nde\r\n0\r\n\r\n".utf8))
-        case "/chunked-plain":
+            // no chunk extensions: Apple's URLSession does not read an answer that has them
             _ = Wire.write(c, Data("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n".utf8))
         case "/cut.mp4":
             _ = Wire.write(c, Data("HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nContent-Length: 5000\r\nConnection: close\r\n\r\nabc".utf8))
@@ -201,25 +197,12 @@ private func video(_ url: String, _ kind: WebFind.Kind) -> WebVideo {
         let cookies = jar()
         let up = WebUpstream(jar: cookies, rule: testRule)
         defer { up.close() }
-        for path in ["/chunked", "/chunked-plain", "/to-other"] {
-            withKnownIssue("looking for the cause", isIntermittent: true) {
-                do { print("STEP", path, try up.get(o.base + path, as: who).text(most: 1_000_000).count) } catch { print("STEP", path, "failed", error); Issue.record(error) }
-            }
-            let done = DispatchSemaphore(value: 0)
-            URLSession.shared.dataTask(with: URL(string: path == "/to-other" ? "http://localhost:\(o.port)/file.mp4" : o.base + path)!) { d, r, e in
-                print("STEP plain", path, d?.count ?? -1, (r as? HTTPURLResponse)?.statusCode ?? 0, e.map { "\($0)" } ?? "no error")
-                done.signal()
-            }.resume()
-            _ = done.wait(timeout: .now() + 20)
-        }
+        #expect(try up.get(o.base + "/chunked", as: who).text(most: 100) == "abcde")
         _ = try up.get(o.base + "/master.m3u8", as: who).text(most: 1000)
         #expect(cookies.header(for: o.base + "/").contains("hd=2"), "cookies a playlist sets are kept for its host")
         let before = o.heads.count
-        withKnownIssue("looking for the cause", isIntermittent: true) {
-            let other = (try? up.get(o.base + "/to-other", as: who))?.status
-            #expect(other == 200)
-            #expect(o.heads[before].contains("sid=1") && o.heads.count > before + 1 && !o.heads[before + 1].contains("Cookie:"), "no cookie travels to another host")
-        }
+        #expect(try up.get(o.base + "/to-other", as: who).status == 200)
+        #expect(o.heads[before].contains("sid=1") && !o.heads[before + 1].contains("Cookie:"), "no cookie travels to another host")
         for bad in [o.base + "/to-home", "http://192.168.1.1/", "http://router/", "ftp://a.com/x", "file:///etc/passwd", "http://u:p@a.com/",
                     "http://127.1/", "http://[::ffff:10.0.0.1]/"] {
             #expect(throws: (any Error).self, "\(bad)") { try up.get(bad, as: who) }
