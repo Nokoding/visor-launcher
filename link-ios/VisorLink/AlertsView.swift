@@ -39,7 +39,7 @@ struct AlertsView: View {
         .toolbarVisibility(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                ProgressView(value: Double(step.rawValue - 1) / 3).frame(width: 140).accessibilityLabel("Progress")
+                ProgressView(value: Double(step.rawValue) / 4).frame(width: 140).accessibilityLabel("Progress")
             }
             if step != .show {
                 ToolbarItem(placement: .topBarTrailing) { Button("Start Over", systemImage: "arrow.counterclockwise") { go(.show) } }

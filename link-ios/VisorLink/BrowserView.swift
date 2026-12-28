@@ -278,7 +278,7 @@ private struct BrowserStart: View {
     private func tile(_ address: String, _ symbol: String) -> some View {
         VStack(spacing: 8) {
             Image(systemName: symbol).font(.title2).foregroundStyle(.tint)
-            Text(WebAddress.name(address)).font(.footnote).lineLimit(1)
+            Text(WebAddress.name(address)).font(.footnote).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, minHeight: 84)
         .padding(.horizontal, 8)

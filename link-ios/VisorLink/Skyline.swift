@@ -25,7 +25,10 @@ struct Skyline: View {
                 let top = size.height * (1 - 0.62 * Self.roofs[i % Self.roofs.count]), x = CGFloat(i) * w
                 g.fill(Path(CGRect(x: x, y: top, width: w + 0.5, height: size.height - top)), with: .color(Color(red: 0.047, green: 0.02, blue: 0.082)))
                 for k in 0..<4 where (i * 7 + k * 5) % 3 == 0 {
-                    g.fill(Path(CGRect(x: x + 10 + CGFloat(k % 2) * 16, y: top + 14 + CGFloat(k) * 16, width: 6, height: 6)), with: .color(Color(red: 0.13, green: 0.89, blue: 1)))
+                    let y = top + 14 + CGFloat(k) * 16
+                    // none behind the headline
+                    if y > size.height - 80 { continue }
+                    g.fill(Path(CGRect(x: x + 10 + CGFloat(k % 2) * 16, y: y, width: 6, height: 6)), with: .color(Color(red: 0.13, green: 0.89, blue: 1)))
                 }
             }
         }

@@ -146,7 +146,8 @@ private struct TVRow: View {
                     Text(detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                 }
             } icon: {
-                Image(systemName: symbol).font(.title2).foregroundStyle(.tint)
+                // one width for all, so that the titles line up
+                Image(systemName: symbol).font(.title2).foregroundStyle(.tint).frame(width: 36)
             }
             Spacer()
             Image(systemName: "chevron.forward").font(.footnote.bold()).foregroundStyle(.tertiary)
