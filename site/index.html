@@ -18,7 +18,7 @@
 <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <link rel="preload" href="fonts/orbitron-bold.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="site.css?v=6">
+<link rel="stylesheet" href="site.css?v=7">
 <script src="theme.js?v=1"></script>
 <script>document.documentElement.classList.add('js');(function(){var m={'#install':'install.html','#get':'install.html','#faq':'help.html#faq','#safety':'help.html#safety'}[location.hash];if(m)location.replace(m)})()</script>
 </head>
@@ -79,15 +79,15 @@
   </div>
   <div class="track">
     <div class="pin wrap">
-      <div class="tv lock big"><div class="screen"><img class="game" src="img/game.webp" width="1600" height="900" alt="A drawn space game"><img class="cc" src="img/tv-control-center.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The control center open over a game, with volume, brightness and tiles"></div></div>
+      <div class="tv lock big"><div class="screen"><img class="game" src="img/game.webp" width="1600" height="900" alt="A drawn space game"><div class="cc"><img src="img/tv-control-center.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The control center open over a game, with volume, brightness and tiles"><video class="clip" data-src="clips/cc.mp4" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div></div></div>
       <p class="press" aria-hidden="true"><svg class="pbtn home" viewBox="4 4 56 56" aria-hidden="true"><path fill-rule="evenodd" d="M32 8a24 24 0 1 0 0 48a24 24 0 1 0 0-48zM32 18.5L46 31h-4v13h-7v-8h-6v8h-7V31h-4z"/></svg><span class="ask">PS button: scroll to press it</span></p>
-      <p class="padhints" aria-label="Buttons in the control center: L1 and R1 change the section, Cross selects, Circle goes back"><span><svg class="pbtn" viewBox="4 4 56 56" aria-hidden="true"><path d="M42 25 L38 25 35 28 35 29.95 38 29.95 38 34.85 38 34.95 38 42 42 42 42 25 M12 30 Q12 21.7 17.8 15.8 20.2 13.45 22.95 12.1 27.05 10 32 10 40.25 10 46.1 15.8 49.85 19.55 51.25 24.3 L51.8 26.9 52 29.6 52 46 52 46.45 Q51.85 49.15 50.1 51.2 L49.65 51.65 49.45 51.85 Q48 53.2 46.25 53.7 L44 54 20 54 Q16.7 54 14.35 51.65 12 49.3 12 46 L12 30 M22 25 L22 42 34 42 34 38 26 38 26 25 22 25"/></svg><svg class="pbtn" viewBox="4 4 56 56" aria-hidden="true"><path d="M21 25 L21 42 25 42 25 37 28 37 30.5 42 34.5 42 31.45 35.9 32.2 35.25 32.25 35.2 33.2 34 Q34 32.65 34 31 34 28.5 32.25 26.75 L31.35 26 Q29.9 25 28 25 L21 25 M43 25 L39 25 36 28 36 29.95 39 29.95 39 34.85 39 34.95 39 42 43 42 43 25 M12 30 Q12 21.7 17.8 15.8 23.7 10 32 10 40.25 10 46.1 15.8 49.85 19.55 51.25 24.3 L51.8 26.9 52 29.6 52 46 52 46.45 Q51.85 49.15 50.1 51.2 L49.65 51.65 49.45 51.85 Q48 53.2 46.25 53.7 L44 54 20 54 Q16.85 54 14.55 51.85 L14.35 51.65 Q12 49.3 12 46 L12 30 M28 29 Q28.8 29 29.4 29.6 30 30.2 30 31 30 31.8 29.45 32.35 L29.35 32.45 Q28.8 33 28 33 L25 33 25 29 28 29"/></svg>sections</span><span><svg class="pbtn" viewBox="4 4 56 56" aria-hidden="true"><path d="M22.8 20 L20 22.8 29.2 32 20 41.2 22.8 44 32 34.8 41.2 44 44 41.2 34.8 32 44 22.8 41.2 20 32 29.2 22.8 20 M56 32 Q56 42 48.95 48.95 42 56 32 56 22.05 56 15 48.95 8 42 8 32 8 22.05 15 15 22.05 8 32 8 42 8 48.95 15 56 22.05 56 32"/></svg>select</span><span><svg class="pbtn" viewBox="4 4 56 56" aria-hidden="true"><path d="M37.7 26.35 Q40 28.65 40 32 40 35.35 37.7 37.7 35.35 40 32 40 28.7 40 26.4 37.7 L26.35 37.65 Q24 35.3 24 32 24 28.7 26.35 26.35 L26.4 26.35 Q28.7 24 32 24 35.35 24 37.7 26.35 M44 32 Q44 27 40.5 23.5 37 20 32 20 27.05 20 23.55 23.5 20 27 20 32 20 37 23.55 40.5 27.05 44 32 44 37 44 40.5 40.5 44 37 44 32 M56 32 Q56 42 48.95 48.95 42 56 32 56 22.05 56 15 48.95 8 42 8 32 8 22.05 15 15 22.05 8 32 8 42 8 48.95 15 56 22.05 56 32"/></svg>back</span></p>
+      <p class="padhints" aria-label="Buttons in the control center: L1 and R1 change the section, Cross selects, Circle goes back"><span><svg class="pbtn" data-b="L1" viewBox="4 4 56 56" aria-hidden="true"><path d="M42 25 L38 25 35 28 35 29.95 38 29.95 38 34.85 38 34.95 38 42 42 42 42 25 M12 30 Q12 21.7 17.8 15.8 20.2 13.45 22.95 12.1 27.05 10 32 10 40.25 10 46.1 15.8 49.85 19.55 51.25 24.3 L51.8 26.9 52 29.6 52 46 52 46.45 Q51.85 49.15 50.1 51.2 L49.65 51.65 49.45 51.85 Q48 53.2 46.25 53.7 L44 54 20 54 Q16.7 54 14.35 51.65 12 49.3 12 46 L12 30 M22 25 L22 42 34 42 34 38 26 38 26 25 22 25"/></svg><svg class="pbtn" data-b="R1" viewBox="4 4 56 56" aria-hidden="true"><path d="M21 25 L21 42 25 42 25 37 28 37 30.5 42 34.5 42 31.45 35.9 32.2 35.25 32.25 35.2 33.2 34 Q34 32.65 34 31 34 28.5 32.25 26.75 L31.35 26 Q29.9 25 28 25 L21 25 M43 25 L39 25 36 28 36 29.95 39 29.95 39 34.85 39 34.95 39 42 43 42 43 25 M12 30 Q12 21.7 17.8 15.8 23.7 10 32 10 40.25 10 46.1 15.8 49.85 19.55 51.25 24.3 L51.8 26.9 52 29.6 52 46 52 46.45 Q51.85 49.15 50.1 51.2 L49.65 51.65 49.45 51.85 Q48 53.2 46.25 53.7 L44 54 20 54 Q16.85 54 14.55 51.85 L14.35 51.65 Q12 49.3 12 46 L12 30 M28 29 Q28.8 29 29.4 29.6 30 30.2 30 31 30 31.8 29.45 32.35 L29.35 32.45 Q28.8 33 28 33 L25 33 25 29 28 29"/></svg>sections</span><span><svg class="pbtn" data-b="ok" viewBox="4 4 56 56" aria-hidden="true"><path d="M22.8 20 L20 22.8 29.2 32 20 41.2 22.8 44 32 34.8 41.2 44 44 41.2 34.8 32 44 22.8 41.2 20 32 29.2 22.8 20 M56 32 Q56 42 48.95 48.95 42 56 32 56 22.05 56 15 48.95 8 42 8 32 8 22.05 15 15 22.05 8 32 8 42 8 48.95 15 56 22.05 56 32"/></svg>select</span><span><svg class="pbtn" data-b="back" viewBox="4 4 56 56" aria-hidden="true"><path d="M37.7 26.35 Q40 28.65 40 32 40 35.35 37.7 37.7 35.35 40 32 40 28.7 40 26.4 37.7 L26.35 37.65 Q24 35.3 24 32 24 28.7 26.35 26.35 L26.4 26.35 Q28.7 24 32 24 35.35 24 37.7 26.35 M44 32 Q44 27 40.5 23.5 37 20 32 20 27.05 20 23.55 23.5 20 27 20 32 20 37 23.55 40.5 27.05 44 32 44 37 44 40.5 40.5 44 37 44 32 M56 32 Q56 42 48.95 48.95 42 56 32 56 22.05 56 15 48.95 8 42 8 32 8 22.05 15 15 22.05 8 32 8 42 8 48.95 15 56 22.05 56 32"/></svg>back</span></p>
     </div>
   </div>
   <dl class="wrap trio">
-    <div><dt>Control center</dt><dd>Volume, brightness, sleep, screenshot, Wi-Fi, Bluetooth and a task manager, one button away.</dd></div>
-    <div><dt>Performance mode</dt><dd>When a game starts, Visor closes background apps and shows the free memory before and after. EXIT GAME goes home and closes it. The gain can be small.</dd></div>
-    <div><dt>Game profiles</dt><dd>Lower the picture size for one heavy game and get it back after. Not every box allows it.</dd></div>
+    <div data-anim><svg class="fact f-cc" viewBox="0 0 64 32" aria-hidden="true"><path d="M4 9h56M4 23h56"/><rect class="k1" x="12" y="4" width="8" height="10"/><rect class="k2" x="42" y="18" width="8" height="10"/></svg><dt>Control center</dt><dd>Volume, brightness, sleep, screenshot, Wi-Fi, Bluetooth and a task manager, one button away.</dd></div>
+    <div data-anim><svg class="fact f-pm" viewBox="0 0 64 32" aria-hidden="true"><rect class="o" x="2" y="8" width="60" height="16"/><g><rect x="6" y="12" width="8" height="8"/><rect x="17" y="12" width="8" height="8"/><rect class="g1" x="28" y="12" width="8" height="8"/><rect class="g2" x="39" y="12" width="8" height="8"/><rect class="g3" x="50" y="12" width="8" height="8"/></g></svg><dt>Performance mode</dt><dd>When a game starts, Visor closes background apps and shows the free memory before and after. EXIT GAME goes home and closes it. The gain can be small.</dd></div>
+    <div data-anim><svg class="fact f-gp" viewBox="0 0 64 32" aria-hidden="true"><rect class="o" x="6" y="1" width="52" height="30"/><rect class="z" x="6" y="1" width="52" height="30"/></svg><dt>Game profiles</dt><dd>Lower the picture size for one heavy game and get it back after. Not every box allows it.</dd></div>
   </dl>
 </section>
 
@@ -103,7 +103,7 @@
     <div class="phone side"><img src="img/android-notifications.webp" loading="lazy" decoding="async" width="720" height="1520" alt="A phone with Visor Link forwarding notifications"></div>
   </div>
   <figure class="list-fig">
-    <div class="tv "><div class="screen"><img src="img/tv-notifications-list.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The notifications list inside the control center"></div></div>
+    <div class="tv "><div class="screen"><img src="img/tv-notifications-list.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The notifications list inside the control center"><video class="clip" data-src="clips/notes.mp4" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div></div>
     <figcaption>Missed one? They wait in a list in the control center.</figcaption>
   </figure>
 </section>
@@ -141,7 +141,7 @@
     <div class="mix" role="group" aria-label="Mix your own"><strong>Or mix your own</strong><label>Main <input type="color" id="mix-a" value="#ff2e97"></label><label>Second <input type="color" id="mix-b" value="#a855f7"></label></div>
   </div>
   <figure class="editor">
-    <div class="tv "><div class="screen"><img src="img/tv-theme-editor.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The theme editor with color sliders and a readability check"></div></div>
+    <div class="tv "><div class="screen"><img src="img/tv-theme-editor.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The theme editor with color sliders and a readability check"><video class="clip" data-src="clips/editor.mp4" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div></div>
     <figcaption><strong>Not feeling these six?</strong> The theme editor on the TV has sliders for five colors: both accents, the background, the panels and the text. It warns you when text gets hard to read, and you can save your theme.</figcaption>
   </figure>
 </section>
@@ -149,11 +149,11 @@
 <section class="band pad wrap" aria-labelledby="h-pad">
   <h2 id="h-pad" data-type>Built around the controller</h2>
   <div class="pad-grid">
-    <figure class="wide"><div class="tv lock"><div class="screen"><img src="img/tv-gamepad-test.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The gamepad test: a controller drawing where pressed buttons light up, with trigger bars"></div></div>
+    <figure class="wide"><div class="tv lock"><div class="screen"><img src="img/tv-gamepad-test.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The gamepad test: a controller drawing where pressed buttons light up, with trigger bars"><video class="clip" data-src="clips/pad.mp4" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div></div>
       <figcaption><strong>Gamepad test.</strong> Every button, stick and trigger lights as you press it. Rumble check, and a quick mode for a flaky button.</figcaption></figure>
-    <figure><div class="tv "><div class="screen"><img src="img/tv-remap.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The remap screen listing remote buttons and the actions given to them"></div></div>
+    <figure><div class="tv "><div class="screen"><img src="img/tv-remap.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The remap screen listing remote buttons and the actions given to them"><video class="clip" data-src="clips/remap.mp4" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div></div>
       <figcaption><strong>Remap and combos.</strong> Give spare remote buttons a job and make two button combos. Hold Back for 6 seconds to clear it all.</figcaption></figure>
-    <figure><div class="tv "><div class="screen"><img src="img/tv-setup.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The Setup screen with a line of help under the focused row"></div></div>
+    <figure><div class="tv "><div class="screen"><img src="img/tv-setup.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The Setup screen with a line of help under the focused row"><video class="clip" data-src="clips/setup.mp4" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div></div>
       <figcaption><strong>Setup that explains itself.</strong> Each row has one sentence of help. Hold a key and spin the right stick to change the volume.</figcaption></figure>
   </div>
 </section>
@@ -165,8 +165,8 @@
       <p>The screensaver is a big clock that drifts so nothing burns in. While music plays it shows the cover and the song instead.</p>
     </div>
     <div class="saver-tvs" data-anim>
-      <div class="tv "><div class="screen"><img src="img/tv-screensaver.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The screensaver: a large clock over a dimmed city skyline"></div></div>
-      <div class="tv second"><div class="screen"><img src="img/tv-now-playing.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The music screen with cover art, song title and moving bars"></div></div>
+      <div class="tv "><div class="screen"><img src="img/tv-screensaver.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The screensaver: a large clock over a dimmed city skyline"><video class="clip" data-src="clips/saver.mp4" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div></div>
+      <div class="tv second"><div class="screen"><img src="img/tv-now-playing.webp" loading="lazy" decoding="async" width="1600" height="900" alt="The music screen with cover art, song title and moving bars"><video class="clip" data-src="clips/music.mp4" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div></div>
     </div>
   </div>
 </section>
@@ -176,7 +176,7 @@
     <h2 id="h-link" data-type>Visor Link</h2>
     <p class="sub">The app for your phone or iPad. It works with your TV over your own Wi-Fi.</p>
     <div class="pair" data-anim>
-      <div class="qr"><svg viewBox="-1 -1 23 23" aria-hidden="true"><rect x="-1" y="-1" width="23" height="23" fill="#f4eeff"/><path fill="#07040d" fill-rule="evenodd" d="M0 0h7v7h-7zM1 1v5h5v-5zM2 2h3v3h-3zM14 0h7v7h-7zM15 1v5h5v-5zM16 2h3v3h-3zM0 14h7v7h-7zM1 15v5h5v-5zM2 16h3v3h-3zM8 0h1v1h-1zM9 0h1v1h-1zM11 0h1v1h-1zM8 1h1v1h-1zM9 1h1v1h-1zM11 1h1v1h-1zM12 1h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM12 2h1v1h-1zM8 3h1v1h-1zM12 3h1v1h-1zM9 4h1v1h-1zM11 4h1v1h-1zM12 4h1v1h-1zM8 5h1v1h-1zM9 5h1v1h-1zM11 5h1v1h-1zM9 6h1v1h-1zM11 6h1v1h-1zM12 6h1v1h-1zM8 7h1v1h-1zM10 7h1v1h-1zM11 7h1v1h-1zM0 8h1v1h-1zM1 8h1v1h-1zM4 8h1v1h-1zM9 8h1v1h-1zM11 8h1v1h-1zM12 8h1v1h-1zM14 8h1v1h-1zM16 8h1v1h-1zM0 9h1v1h-1zM4 9h1v1h-1zM9 9h1v1h-1zM14 9h1v1h-1zM15 9h1v1h-1zM17 9h1v1h-1zM19 9h1v1h-1zM20 9h1v1h-1zM0 10h1v1h-1zM2 10h1v1h-1zM3 10h1v1h-1zM4 10h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM12 10h1v1h-1zM13 10h1v1h-1zM14 10h1v1h-1zM17 10h1v1h-1zM18 10h1v1h-1zM19 10h1v1h-1zM20 10h1v1h-1zM2 11h1v1h-1zM3 11h1v1h-1zM4 11h1v1h-1zM5 11h1v1h-1zM12 11h1v1h-1zM17 11h1v1h-1zM18 11h1v1h-1zM19 11h1v1h-1zM0 12h1v1h-1zM1 12h1v1h-1zM2 12h1v1h-1zM3 12h1v1h-1zM4 12h1v1h-1zM5 12h1v1h-1zM6 12h1v1h-1zM7 12h1v1h-1zM8 12h1v1h-1zM9 12h1v1h-1zM10 12h1v1h-1zM13 12h1v1h-1zM14 12h1v1h-1zM15 12h1v1h-1zM16 12h1v1h-1zM17 12h1v1h-1zM9 13h1v1h-1zM10 13h1v1h-1zM11 13h1v1h-1zM12 13h1v1h-1zM14 13h1v1h-1zM15 13h1v1h-1zM18 13h1v1h-1zM20 13h1v1h-1zM12 14h1v1h-1zM13 14h1v1h-1zM14 14h1v1h-1zM18 14h1v1h-1zM19 14h1v1h-1zM13 15h1v1h-1zM15 15h1v1h-1zM16 15h1v1h-1zM17 15h1v1h-1zM18 15h1v1h-1zM19 15h1v1h-1zM9 16h1v1h-1zM13 16h1v1h-1zM14 16h1v1h-1zM15 16h1v1h-1zM16 16h1v1h-1zM17 16h1v1h-1zM11 17h1v1h-1zM17 17h1v1h-1zM19 17h1v1h-1zM9 18h1v1h-1zM10 18h1v1h-1zM13 18h1v1h-1zM14 18h1v1h-1zM15 18h1v1h-1zM18 18h1v1h-1zM9 19h1v1h-1zM11 19h1v1h-1zM12 19h1v1h-1zM17 19h1v1h-1zM20 19h1v1h-1zM8 20h1v1h-1zM9 20h1v1h-1zM10 20h1v1h-1zM12 20h1v1h-1zM13 20h1v1h-1zM14 20h1v1h-1zM16 20h1v1h-1zM17 20h1v1h-1zM20 20h1v1h-1z"/></svg><i class="scan"></i></div>
+      <div class="qr"><svg viewBox="-1 -1 23 23" aria-hidden="true"><rect x="-1" y="-1" width="23" height="23" fill="#f4eeff"/><path fill="#07040d" fill-rule="evenodd" d="M0 0h7v7h-7zM1 1v5h5v-5zM2 2h3v3h-3zM14 0h7v7h-7zM15 1v5h5v-5zM16 2h3v3h-3zM0 14h7v7h-7zM1 15v5h5v-5zM2 16h3v3h-3zM8 0h1v1h-1zM9 0h1v1h-1zM11 0h1v1h-1zM8 1h1v1h-1zM9 1h1v1h-1zM11 1h1v1h-1zM12 1h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM12 2h1v1h-1zM8 3h1v1h-1zM12 3h1v1h-1zM9 4h1v1h-1zM11 4h1v1h-1zM12 4h1v1h-1zM8 5h1v1h-1zM9 5h1v1h-1zM11 5h1v1h-1zM9 6h1v1h-1zM11 6h1v1h-1zM12 6h1v1h-1zM8 7h1v1h-1zM10 7h1v1h-1zM11 7h1v1h-1zM0 8h1v1h-1zM1 8h1v1h-1zM4 8h1v1h-1zM9 8h1v1h-1zM11 8h1v1h-1zM12 8h1v1h-1zM14 8h1v1h-1zM16 8h1v1h-1zM0 9h1v1h-1zM4 9h1v1h-1zM9 9h1v1h-1zM14 9h1v1h-1zM15 9h1v1h-1zM17 9h1v1h-1zM19 9h1v1h-1zM20 9h1v1h-1zM0 10h1v1h-1zM2 10h1v1h-1zM3 10h1v1h-1zM4 10h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM12 10h1v1h-1zM13 10h1v1h-1zM14 10h1v1h-1zM17 10h1v1h-1zM18 10h1v1h-1zM19 10h1v1h-1zM20 10h1v1h-1zM2 11h1v1h-1zM3 11h1v1h-1zM4 11h1v1h-1zM5 11h1v1h-1zM12 11h1v1h-1zM17 11h1v1h-1zM18 11h1v1h-1zM19 11h1v1h-1zM0 12h1v1h-1zM1 12h1v1h-1zM2 12h1v1h-1zM3 12h1v1h-1zM4 12h1v1h-1zM5 12h1v1h-1zM6 12h1v1h-1zM7 12h1v1h-1zM8 12h1v1h-1zM9 12h1v1h-1zM10 12h1v1h-1zM13 12h1v1h-1zM14 12h1v1h-1zM15 12h1v1h-1zM16 12h1v1h-1zM17 12h1v1h-1zM9 13h1v1h-1zM10 13h1v1h-1zM11 13h1v1h-1zM12 13h1v1h-1zM14 13h1v1h-1zM15 13h1v1h-1zM18 13h1v1h-1zM20 13h1v1h-1zM12 14h1v1h-1zM13 14h1v1h-1zM14 14h1v1h-1zM18 14h1v1h-1zM19 14h1v1h-1zM13 15h1v1h-1zM15 15h1v1h-1zM16 15h1v1h-1zM17 15h1v1h-1zM18 15h1v1h-1zM19 15h1v1h-1zM9 16h1v1h-1zM13 16h1v1h-1zM14 16h1v1h-1zM15 16h1v1h-1zM16 16h1v1h-1zM17 16h1v1h-1zM11 17h1v1h-1zM17 17h1v1h-1zM19 17h1v1h-1zM9 18h1v1h-1zM10 18h1v1h-1zM13 18h1v1h-1zM14 18h1v1h-1zM15 18h1v1h-1zM18 18h1v1h-1zM9 19h1v1h-1zM11 19h1v1h-1zM12 19h1v1h-1zM17 19h1v1h-1zM20 19h1v1h-1zM8 20h1v1h-1zM9 20h1v1h-1zM10 20h1v1h-1zM12 20h1v1h-1zM13 20h1v1h-1zM14 20h1v1h-1zM16 20h1v1h-1zM17 20h1v1h-1zM20 20h1v1h-1z"/></svg><i class="scan"></i><i class="paired" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12.500l5.500 5.500L20 7"/></svg></i></div>
       <div><h3>Pair once, by QR code</h3>
       <p>Scan the code on your TV and the two stay paired.</p></div>
     </div>
@@ -195,6 +195,14 @@
 <section id="safe" class="band wrap" aria-labelledby="h-safe">
   <h2 id="h-safe" data-type>It stays in your home</h2>
   <p class="sub">No account, no ads, no analytics, and the code is open. Visor talks to your phone on your own Wi-Fi and to GitHub for updates. Spotify only if you set it up. <a href="help.html#safety">Everything it connects to</a></p>
+  <div class="lan" data-anim><svg viewBox="0 0 640 260" role="img" aria-label="A house. Inside, a phone and a TV talk to each other over your own Wi-Fi.">
+<path class="house" pathLength="1" d="M60 246V112L320 16l260 96v134z"/>
+<path class="link" d="M196 178H372"/>
+<g class="box"><rect x="150" y="136" width="46" height="84" rx="7"/><path d="M166 210h14"/></g>
+<g class="box"><rect x="372" y="124" width="150" height="88" rx="4"/><path d="M420 224h54"/></g>
+<path class="wifi" d="M262 104a82 82 0 0 1 116 0M280 122a56 56 0 0 1 80 0M299 141a30 30 0 0 1 42 0"/>
+<rect class="p1" x="196" y="172" width="12" height="12"/><rect class="p2" x="360" y="172" width="12" height="12"/>
+<path class="lit" d="M438 152l28 16-28 16z"/></svg></div>
 </section>
 
 <section class="band wrap finish" aria-labelledby="h-go">
@@ -209,6 +217,7 @@
   <p class="wrap">Code under GPL-3.0. Docs and images CC BY 4.0. Fonts under the SIL Open Font License.</p>
   <p class="wrap">Visor is not affiliated with or endorsed by Apple, Google, Microsoft, Sony, Spotify, Twitch or Valve. Product names belong to their owners and are used as plain text only. Visor is not related to the Steam Deck.</p>
 </footer>
-<script src="site.js?v=2" defer></script>
+<script src="site.js?v=3" defer></script>
+<script src="motion.js?v=1" defer></script>
 </body>
 </html>

@@ -14,7 +14,7 @@ if (navigator.clipboard) all('pre').forEach(pre => {
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'copy'; b.textContent = 'Copy';
   b.addEventListener('click', () => navigator.clipboard.writeText(pre.querySelector('code').textContent)
-    .then(() => { b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1500); }, () => { b.textContent = 'Select it by hand'; }));
+    .then(() => { b.textContent = 'Copied'; b.classList.add('ok'); setTimeout(() => { b.textContent = 'Copy'; b.classList.remove('ok'); }, 1500); }, () => { b.textContent = 'Select it by hand'; }));
   const box = document.createElement('div'); box.className = 'cmd'; pre.replaceWith(box); box.append(pre, b);
 });
 if (matchMedia('(max-width:899px)').matches) all('.toc').forEach(d => { d.open = false; });

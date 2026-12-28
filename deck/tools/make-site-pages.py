@@ -57,7 +57,7 @@ def shell(file, title, desc, body, nav):
 <meta property="og:image" content="https://nokoding.github.io/visor-launcher/img/og.png">
 <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
-<link rel="stylesheet" href="site.css?v=6">
+<link rel="stylesheet" href="site.css?v=7">
 <script src="theme.js?v=1"></script>
 </head>
 <body class="doc">
@@ -75,7 +75,8 @@ def shell(file, title, desc, body, nav):
 {body}
 </main>
 {FOOT}
-<script src="guide.js" defer></script>
+<script src="guide.js?v=2" defer></script>
+<script src="motion.js?v=1" defer></script>
 </body>
 </html>
 '''

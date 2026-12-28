@@ -45,6 +45,30 @@ const live = new IntersectionObserver(es => es.forEach(e => {
   e.target.classList.toggle('run', e.isIntersecting && !paused);
 }), { threshold: 0.25 });
 $$('[data-anim], .pin').forEach(el => live.observe(el));
+// short silent clips of the app: fetched when they come near, played only on screen
+const clips = $$('.clip'), near = new Set();
+const saver = navigator.connection && navigator.connection.saveData;
+const roll = v => {
+  if (paused || document.hidden || !near.has(v) || saver) { v.pause(); return; }
+  if (!v.src) v.src = v.dataset.src;
+  const p = v.play(); if (p) p.catch(() => {});
+};
+clips.forEach(v => { v.muted = true; v.addEventListener('playing', () => v.classList.add('on')); });
+const clipSeen = new IntersectionObserver(es => es.forEach(e => {
+  e.isIntersecting ? near.add(e.target) : near.delete(e.target); roll(e.target);
+}), { rootMargin: '80px 0px', threshold: 0.15 });
+clips.forEach(v => clipSeen.observe(v));
+document.addEventListener('visibilitychange', () => clips.forEach(roll));
+// the hint under the control center lights when that button is pressed in the clip
+const press = $('.press'), ccClip = $('.cc .clip'), hint = n => $('.padhints [data-b="' + n + '"]');
+const PRESSES = [[1.2, 'R1'], [2.5, 'R1'], [3.8, 'R1'], [5.1, 'L1'], [5.6, 'L1'], [6.1, 'L1']];
+let lit = '';
+const beat = () => {
+  const t = ccClip.currentTime, hit = PRESSES.find(p => t >= p[0] && t < p[0] + .3), n = hit && press.classList.contains('done') ? hit[1] : '';
+  if (n !== lit) { ['L1', 'R1'].forEach(b => hint(b).classList.toggle('hit', b === n)); lit = n; }
+  if (!ccClip.paused) requestAnimationFrame(beat);
+};
+ccClip.addEventListener('playing', beat);
 const running = el => !paused && !document.hidden && seen.has(el);
 
 // the wheel in the first picture moves on by one app
@@ -89,7 +113,7 @@ if (vt.saved) {
 setInterval(() => { if (!picked && running($('.theme-stage'))) show((theme + 1) % sws.length); }, 2200);
 
 // the control center opens over the game as the page scrolls
-const track = $('.track'), pin = $('.pin'), cc = $('.cc'), press = $('.press');
+const track = $('.track'), pin = $('.pin'), cc = $('.cc');
 let queued = false;
 function opening() {
   queued = false;
@@ -100,6 +124,7 @@ function opening() {
   const p = Math.min(1, Math.max(0, (stick - r.top) / span));
   const q = Math.min(1, Math.max(0, (p - 0.18) / 0.32));
   cc.style.opacity = q.toFixed(3);
+  if (q > 0 && !press.classList.contains('done') && ccClip.readyState) ccClip.currentTime = 0;   // the menu opens on its first section
   press.classList.toggle('done', q > 0);
 }
 const onScroll = () => { if (!queued) { queued = true; requestAnimationFrame(opening); } };
@@ -115,6 +140,7 @@ function setPaused(p) {
   btn.setAttribute('aria-pressed', String(p));
   btn.textContent = p ? 'Play animations' : 'Pause animations';
   $$('[data-anim], .pin').forEach(el => el.classList.toggle('run', !p && seen.has(el)));
+  clips.forEach(roll);
   opening();
 }
 btn.hidden = reduce.matches;
