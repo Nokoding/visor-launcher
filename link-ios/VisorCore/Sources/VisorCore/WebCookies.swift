@@ -44,7 +44,8 @@ public final class WebCookies: @unchecked Sendable {
         // the most exact path first, as browsers do
         for c in list.sorted(by: { $0.path.count > $1.path.count }) {
             let one = c.name.isEmpty ? c.value : c.name + "=" + c.value
-            guard !one.contains("\r"), !one.contains("\n"), !one.contains(";"), out.utf8.count + one.utf8.count < Self.mostHeader else { continue }
+            // by bytes: "\r\n" is one Character, so a search for "\n" alone passes over it
+            guard !one.utf8.contains(where: { $0 < 32 || $0 == 127 || $0 == 0x3B }), out.utf8.count + one.utf8.count < Self.mostHeader else { continue }
             out += out.isEmpty ? one : "; " + one
         }
         return out
