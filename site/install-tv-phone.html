@@ -1,0 +1,171 @@
+<!doctype html>
+<!-- written by deck/tools/make-site-pages.py, change the guides in docs/ instead -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install Visor with only a phone: Visor</title>
+<meta name="description" content="An Android phone with Termux, no computer. About 20 minutes the first time.">
+<meta name="theme-color" content="#07040D">
+<meta property="og:title" content="Install Visor with only a phone: Visor">
+<meta property="og:description" content="An Android phone with Termux, no computer. About 20 minutes the first time.">
+<meta property="og:url" content="https://nokoding.github.io/visor-launcher/install-tv-phone.html">
+<meta property="og:image" content="https://nokoding.github.io/visor-launcher/img/og.png">
+<link rel="icon" type="image/svg+xml" href="img/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="stylesheet" href="site.css?v=4">
+</head>
+<body class="doc">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="brand" href="./" aria-label="Visor, overview"><img src="img/favicon.svg" width="34" height="34" alt=""><span>VISOR</span></a>
+  <nav aria-label="Pages">
+    <a href="./">Overview</a>
+    <a href="install.html" aria-current="page">Install</a>
+    <a href="help.html">Help</a>
+    <a class="gh" href="https://github.com/Nokoding/visor-launcher">GitHub</a>
+  </nav>
+</header>
+<main id="main">
+<div class="wrap docs">
+  <aside><nav aria-label="Guides"><p class="sidehead">Guides</p><ul><li><a href="install-tv-computer.html">TV, with a computer</a></li><li><a href="install-tv-phone.html" aria-current="page">TV, with only a phone</a></li><li><a href="install-android.html">Visor Link on Android</a></li><li><a href="install-iphone.html">Visor Link on iPhone and iPad</a></li></ul></nav></aside>
+  <article>
+    <p class="crumb"><a href="install.html">Install</a></p>
+    <h1>Install Visor with only a phone</h1>
+    <p class="lead">An Android phone with Termux, no computer. About 20 minutes the first time.</p>
+    <p class="cta"><a class="btn primary dl" data-file="tv" href="https://github.com/Nokoding/visor-launcher/releases/download/v2.67/visor-launcher-v2.67.apk">Download Visor 2.67</a></p>
+    <details class="toc" open><summary>On this page</summary><ol><li><a href="#prepare-the-tv">Prepare the TV</a></li><li><a href="#install-termux-and-adb-on-the-phone">Install Termux and adb on the phone</a></li><li><a href="#pair-and-connect">Pair and connect</a></li><li><a href="#install-the-apk">Install the APK</a></li><li><a href="#the-one-time-grants">The one-time grants</a></li><li><a href="#make-visor-the-home-app">Make Visor the home app</a></li><li><a href="#optional-last-step-turn-off-the-stock-launcher">Optional, last step: turn off the stock launcher</a></li><li><a href="#updating-uninstalling-recovering">Updating, uninstalling, recovering</a></li><li><a href="#troubleshooting">Troubleshooting</a></li></ol></details>
+<section class="step" id="prepare-the-tv"><h2><span class="num" aria-hidden="true">1</span>Prepare the TV</h2>
+<p>You need an Android TV or Google TV box with Android 11 or newer for the phone route (Wireless debugging with pairing is an Android 11 feature), on the same Wi-Fi as the phone.</p>
+<ol>
+<li>On the TV open Settings → System → About. Select the build entry ("Android TV OS build" or "Build") and press OK seven times. It says you are a developer.</li>
+<li>Settings → System → Developer options. Turn on USB debugging and Wireless debugging.</li>
+<li>Open Wireless debugging. Keep this screen handy: it shows the TV's IP address and port.</li>
+</ol>
+</section>
+<section class="step" id="install-termux-and-adb-on-the-phone"><h2><span class="num" aria-hidden="true">2</span>Install Termux and adb on the phone</h2>
+<p>Install Termux from F-Droid (https://f-droid.org/packages/com.termux/) or from its GitHub releases (https://github.com/termux/termux-app/releases). Do not use the Play Store version: it is old and does not work for this.</p>
+<p>Open Termux and run:</p>
+<pre><code>pkg update -y &amp;&amp; pkg upgrade -y
+pkg install -y android-tools curl unzip
+adb version</code></pre>
+
+<p>The first line updates Termux. The second installs adb, curl and unzip. The third prints a version number.</p>
+<p>Get the Visor scripts (optional but handy):</p>
+<pre><code>curl -L -o visor-src.zip https://github.com/Nokoding/visor-launcher/archive/refs/heads/main.zip
+unzip -q visor-src.zip
+cd visor-launcher-main</code></pre>
+
+<p>The scripts are bash scripts in <code>deck/tools</code>. They only run the adb commands that are also written out below.</p>
+</section>
+<section class="step" id="pair-and-connect"><h2><span class="num" aria-hidden="true">3</span>Pair and connect</h2>
+<p>Wireless debugging needs a one-time pairing step. The pairing port is not the connect port, and the connect port changes after every TV reboot. To read the TV's screen and type into Termux at the same time, use the split-screen mode of your phone or switch back and forth quickly: the pairing code expires.</p>
+<ol>
+<li>On the TV open Wireless debugging, then "Pair device with pairing code". Leave the pop-up open. It shows the pairing address and port (for example 192.168.1.50:41234) and a six-digit code.</li>
+<li>In Termux:</li>
+</ol>
+<pre><code>adb pair 192.168.1.50:41234</code></pre>
+
+<p>Type the six-digit code when it asks. It says "Successfully paired".</p>
+<ol start="3">
+<li>Close the pop-up. On the Wireless debugging screen read the IP address and port at the top (for example 192.168.1.50:37425). Connect:</li>
+</ol>
+<pre><code>adb connect 192.168.1.50:37425
+adb devices</code></pre>
+
+<p><code>adb devices</code> lists the TV as <code>device</code>. Below, this guide writes <code>TVIP:PORT</code> for that address.</p>
+</section>
+<section class="step" id="install-the-apk"><h2><span class="num" aria-hidden="true">4</span>Install the APK</h2>
+<ol>
+<li>Find the newest <code>visor-launcher-*.apk</code> at https://github.com/Nokoding/visor-launcher/releases . Copy the link of the <code>.apk</code> file.</li>
+<li>Download it in Termux and check it (the release notes list the SHA-256 of each file):</li>
+</ol>
+<pre><code>curl -L -o visor.apk https://github.com/Nokoding/visor-launcher/releases/download/v2.67/visor-launcher-v2.67.apk
+sha256sum visor.apk</code></pre>
+
+<p>The <code>sha256sum</code> result must match the line for this file in the release notes. If it does not, do not install it.</p>
+<ol start="3">
+<li>Install and start it:</li>
+</ol>
+<pre><code>adb -s TVIP:PORT install -r visor.apk
+adb -s TVIP:PORT shell am start -n com.nokoding.deck/.HomeActivity</code></pre>
+
+<p><code>install -r</code> installs or updates and keeps your settings. The app is named Visor Launcher, but its package is still <code>com.nokoding.deck</code>, which is why that name appears in the commands. The <code>-s TVIP:PORT</code> part says which device, which matters if your phone has more than one.</p>
+</section>
+<section class="step" id="the-one-time-grants"><h2><span class="num" aria-hidden="true">5</span>The one-time grants</h2>
+<p>Android does not let an app switch these on by itself. Each is optional. The easy way is one script that shows every command, asks once and runs them (from the <code>visor-launcher-main</code> folder):</p>
+<pre><code>bash deck/tools/setup-all.sh TVIP:PORT</code></pre>
+
+<p>Add <code>status</code> to only read what is set, <code>undo</code> to take steps back, <code>--only access,overlay</code> to pick groups. The same steps by hand, one at a time:</p>
+<p><strong>Usage access</strong> (lets the task manager list and close apps):</p>
+<pre><code>adb -s TVIP:PORT shell appops set com.nokoding.deck GET_USAGE_STATS allow</code></pre>
+
+<p>Undo: <code>adb -s TVIP:PORT shell appops set com.nokoding.deck GET_USAGE_STATS default</code></p>
+<p><strong>The overlay service</strong> (the PS style menu over games, remap in other apps):</p>
+<pre><code>bash deck/tools/enable-ps-overlay.sh TVIP:PORT on</code></pre>
+
+<p>It reads the TV's list of accessibility services, adds only Visor, and writes it back, so anything else you have on stays on. Off again: <code>bash deck/tools/enable-ps-overlay.sh TVIP:PORT off</code>. The raw commands are in <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/adb-commands.md">adb-commands.md</a>.</p>
+<p><strong>Display access</strong> (only for the experimental display method, which many boxes refuse):</p>
+<pre><code>adb -s TVIP:PORT shell pm grant com.nokoding.deck android.permission.WRITE_SECURE_SETTINGS</code></pre>
+
+<p>Undo: <code>adb -s TVIP:PORT shell pm revoke com.nokoding.deck android.permission.WRITE_SECURE_SETTINGS</code></p>
+<p>If the picture ever looks wrong after a game profile:</p>
+<pre><code>adb -s TVIP:PORT shell wm size reset
+adb -s TVIP:PORT shell wm density reset</code></pre>
+
+<p><strong>A game profile from the phone</strong> (the method that works on boxes that refuse the in-app one). PACKAGE is the game's package name, 75 is the percent of the full picture:</p>
+<pre><code>bash deck/tools/game-profile.sh TVIP:PORT PACKAGE on 75 display
+bash deck/tools/game-profile.sh TVIP:PORT PACKAGE off display</code></pre>
+</section>
+<section class="step" id="make-visor-the-home-app"><h2><span class="num" aria-hidden="true">6</span>Make Visor the home app</h2>
+<pre><code>adb -s TVIP:PORT shell cmd role add-role-holder --user 0 android.app.role.HOME com.nokoding.deck
+adb -s TVIP:PORT shell cmd package set-home-activity com.nokoding.deck/.HomeActivity</code></pre>
+
+<p>On Google TV this is usually not enough: the stock launcher still answers the Home button. Press Home and see. If the stock home appears, that is normal; Visor still works as an app and you can stop here.</p>
+</section>
+<section class="step" id="optional-last-step-turn-off-the-stock-launcher"><h2><span class="num" aria-hidden="true">7</span>Optional, last step: turn off the stock launcher</h2>
+<p>Only do this after Visor has run for a day without trouble and a restart test passed. If nothing else can answer Home, a mistake can leave you with no home screen. You can always undo it from the phone with the commands below, as long as Wireless debugging is still on.</p>
+<pre><code>adb -s TVIP:PORT shell pm disable-user --user 0 com.google.android.apps.tv.launcherx</code></pre>
+
+<p>Undo, to get the stock launcher back:</p>
+<pre><code>adb -s TVIP:PORT shell pm enable com.google.android.apps.tv.launcherx
+adb -s TVIP:PORT shell cmd role add-role-holder --user 0 android.app.role.HOME com.google.android.apps.tv.launcherx</code></pre>
+
+<p>If Home then opens a setup screen: <code>adb -s TVIP:PORT shell pm enable com.google.android.tungsten.setupwraith</code>.</p>
+</section>
+<section class="step" id="updating-uninstalling-recovering"><h2>Updating, uninstalling, recovering</h2>
+<ul>
+<li><strong>Update:</strong> download the new APK as in step 4, check its SHA-256, then <code>adb -s TVIP:PORT install -r visor.apk</code>. Your settings stay. It only works over a build signed with the same key.</li>
+<li><strong>Uninstall:</strong> <code>adb -s TVIP:PORT uninstall com.nokoding.deck</code> (this clears its settings).</li>
+<li><strong>A remap locked you out:</strong> hold the Back button for 6 seconds. Or from the phone: <code>adb -s TVIP:PORT shell am start -n com.nokoding.deck/.HomeActivity --es deck_cmd reset_remap</code>. Or Setup → REMAP → RESET ALL REMAPS.</li>
+<li><strong>The picture looks wrong:</strong> the two <code>wm ... reset</code> commands above, or <code>adb -s TVIP:PORT shell am start -n com.nokoding.deck/.HomeActivity --es deck_cmd restore_display</code>.</li>
+<li><strong>Visor keeps stopping:</strong> it shows a safe screen with Try again, Restart and Reset. Pick Reset if it keeps happening.</li>
+</ul>
+</section>
+<section class="step" id="troubleshooting"><h2>Troubleshooting</h2>
+<ul>
+<li><strong><code>adb: no devices/emulators found</code>:</strong> not connected. Run <code>adb connect TVIP:PORT</code> again.</li>
+<li><strong><code>device offline</code>:</strong> run <code>adb disconnect</code>, then <code>adb connect TVIP:PORT</code>. If it still fails, turn Wireless debugging off and on on the TV.</li>
+<li><strong><code>unauthorized</code>:</strong> the TV is waiting for you to allow the phone. Look at the TV screen for "Allow USB debugging?" and press Allow.</li>
+<li><strong>Pairing says the code is wrong or expired:</strong> the code lasts about a minute. Close the pop-up, open "Pair device with pairing code" again and use the new code and the new pairing port. Type quickly.</li>
+<li><strong><code>connection refused</code> or it worked yesterday and not today:</strong> the wireless debugging port changes after a reboot or when you turn the setting off. Read the new port on the Wireless debugging screen.</li>
+<li><strong><code>adb: more than one device/emulator</code>:</strong> several devices are connected. Use <code>-s TVIP:PORT</code> as in the commands above, or <code>adb disconnect</code> the ones you do not need.</li>
+<li><strong><code>INSTALL_FAILED_UPDATE_INCOMPATIBLE</code> or "signatures do not match":</strong> the installed build was signed with another key. Uninstall first, then install.</li>
+<li><strong><code>INSTALL_FAILED_VERSION_DOWNGRADE</code>:</strong> the installed version is newer. Uninstall first, or install a newer APK.</li>
+<li><strong>Termux says <code>Permission denied</code> for a script:</strong> run it with <code>bash deck/tools/NAME.sh ...</code>, not by name.</li>
+<li><strong>A command prints <code>Security exception</code> or "has not requested permission":</strong> the installed build is too old for that step. Update first.</li>
+</ul>
+</section>
+
+    <p class="pager"><a href="install.html">All guides</a><a class="next" href="install-android.html">Next: Visor Link for your phone</a></p>
+  </article>
+</div>
+</main>
+<footer>
+  <p class="wrap"><a href="./">Overview</a> <a href="install.html">Install</a> <a href="help.html">Help</a> <a href="https://github.com/Nokoding/visor-launcher">GitHub</a> <a href="https://github.com/Nokoding/visor-launcher/releases">Releases</a> <a href="https://github.com/Nokoding/visor-launcher/blob/main/NOTICE">Notice</a></p>
+  <p class="wrap">Code under GPL-3.0. Docs and images CC BY 4.0. Fonts under the SIL Open Font License.</p>
+  <p class="wrap">Visor is not affiliated with or endorsed by Apple, Google, Microsoft, Sony, Spotify, Twitch or Valve. Product names belong to their owners and are used as plain text only. Visor is not related to the Steam Deck.</p>
+</footer>
+<script src="guide.js" defer></script>
+</body>
+</html>

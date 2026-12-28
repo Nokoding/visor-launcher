@@ -13,19 +13,6 @@ $$('.screen img, .phone img, .toast').forEach(i => {
   i.addEventListener('error', gone);
 });
 
-// release info: versions, sizes and file addresses come from release.json
-const size = kb => kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.round(kb) + ' KB';
-fetch('release.json').then(r => r.ok ? r.json() : null).then(j => {
-  if (!j || !j.files) return;
-  const text = {
-    tv: v => 'APK for your TV' + v + '.', apk: v => 'Visor Link ' + j.link_version + v + '.', ipa: v => 'Visor Link ' + j.link_version + v + '.'
-  };
-  Object.entries(j.files).forEach(([k, f]) => {
-    if (f.url && f.url.startsWith('https://github.com/Nokoding/visor-launcher/')) $$('.dl[data-file="' + k + '"]').forEach(a => a.href = f.url);
-    $$('[data-meta="' + k + '"]').forEach(m => { m.textContent = text[k](f.size_kb ? ', about ' + size(f.size_kb) : ''); });
-  });
-}).catch(() => {});
-
 // typed headings (the full text stays in the page for screen readers)
 function typeIn(el) {
   if (el.dataset.done) return;
@@ -139,12 +126,4 @@ function pick(n) {
 }
 bar.classList.add('ready');
 pick(/iPhone|iPad|Macintosh/.test(navigator.userAgent) ? 1 : 0);
-
-// copy the SideStore source address
-const copy = $('#copy');
-if (navigator.clipboard) {
-  copy.hidden = false;
-  copy.addEventListener('click', () => navigator.clipboard.writeText($('#src').textContent)
-    .then(() => { $('#copied').textContent = 'Copied.'; }, () => { $('#copied').textContent = 'Could not copy. Select the address by hand.'; }));
-}
 })();

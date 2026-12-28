@@ -1,0 +1,109 @@
+<!doctype html>
+<!-- written by deck/tools/make-site-pages.py, change the guides in docs/ instead -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help: Visor</title>
+<meta name="description" content="Fixes for common problems, answers, and what Visor connects to.">
+<meta name="theme-color" content="#07040D">
+<meta property="og:title" content="Help: Visor">
+<meta property="og:description" content="Fixes for common problems, answers, and what Visor connects to.">
+<meta property="og:url" content="https://nokoding.github.io/visor-launcher/help.html">
+<meta property="og:image" content="https://nokoding.github.io/visor-launcher/img/og.png">
+<link rel="icon" type="image/svg+xml" href="img/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="stylesheet" href="site.css?v=4">
+</head>
+<body class="doc">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="brand" href="./" aria-label="Visor, overview"><img src="img/favicon.svg" width="34" height="34" alt=""><span>VISOR</span></a>
+  <nav aria-label="Pages">
+    <a href="./">Overview</a>
+    <a href="install.html">Install</a>
+    <a href="help.html" aria-current="page">Help</a>
+    <a class="gh" href="https://github.com/Nokoding/visor-launcher">GitHub</a>
+  </nav>
+</header>
+<main id="main">
+<div class="wrap help">
+  <h1>Help</h1>
+  <ul class="jump"><li><a href="#fix">Fix a problem</a></li><li><a href="#phone">Visor Link problems</a></li><li><a href="#faq">Questions</a></li><li><a href="#safety">Safety</a></li></ul>
+  <section id="fix"><h2>Installing on the TV</h2><div class="faq"><details><summary><code>adb: no devices/emulators found</code></summary><p>not connected. Run <code>adb connect TVIP:PORT</code> again.</p></details>
+<details><summary><code>device offline</code></summary><p>run <code>adb disconnect</code>, then <code>adb connect TVIP:PORT</code>. If it still fails, turn Wireless debugging off and on on the TV.</p></details>
+<details><summary><code>unauthorized</code></summary><p>the TV is waiting for you to allow the computer. Look at the TV screen for "Allow USB debugging?" and press Allow (tick "Always").</p></details>
+<details><summary>Pairing says the code is wrong or expired</summary><p>the code lasts about a minute. Close the pop-up, open "Pair device with pairing code" again and use the new code and the new pairing port.</p></details>
+<details><summary><code>connection refused</code> or it worked yesterday and not today</summary><p>the wireless debugging port changes after a reboot or when you turn the setting off. Read the new port on the Wireless debugging screen.</p></details>
+<details><summary><code>adb: more than one device/emulator</code></summary><p>several devices are connected. Add <code>-s TVIP:PORT</code> after <code>adb</code>, for example <code>adb -s 192.168.1.50:37425 shell ...</code>, or <code>adb disconnect</code> the ones you do not need.</p></details>
+<details><summary><code>INSTALL_FAILED_UPDATE_INCOMPATIBLE</code> or "signatures do not match"</summary><p>the installed build was signed with another key. Uninstall it first (<code>adb uninstall com.nokoding.deck</code>), then install.</p></details>
+<details><summary><code>INSTALL_FAILED_VERSION_DOWNGRADE</code></summary><p>the installed version is newer. Uninstall first, or install a newer APK.</p></details>
+<details><summary>A command prints <code>Security exception</code> or "has not requested permission"</summary><p>the installed build is too old for that step. Update first.</p></details>
+</div></section>
+  <section id="phone"><h2>Visor Link</h2><div class="faq"><details><summary>The app does not find the TV</summary><p>Same Wi-Fi? Is PHONE LINK on? Type the TV's address, which the pairing screen shows.</p></details>
+<details><summary>The TV only shows a message instead of pairing</summary><p>Turn PHONE LINK on first, and grant notification access.</p></details>
+<details><summary>Works, then stops after hours</summary><p><a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/link-keepalive.md">link-keepalive.md</a>.</p></details>
+<details><summary>A message says the TV has an older version</summary><p>Update Visor on the TV.</p></details>
+</div></section>
+  <section id="faq"><h2>Questions</h2><div class="faq"><details><summary>What is Visor Launcher?</summary><p>A launcher (home screen) for Android TV and Google TV boxes, made with a game controller in mind. It has a wheel and a grid for your apps, a PS style menu you can open over a game, performance mode, game profiles, stick volume, a gamepad test, themes, wallpapers, a screensaver and a tutorial. The tagline is "The Android launcher for gamers".</p></details>
+<details><summary>Is it safe?</summary><p>There is no account, no ads and no analytics, and the code is open. It does use the network: GitHub for updates, your phone on your own Wi-Fi, casting if you turn it on, and Spotify if you set it up. The <a href="https://github.com/Nokoding/visor-launcher/blob/main/README.md#privacy">README</a> lists every connection and every permission.</p>
+<p>The optional <strong>accessibility service</strong> (the overlay service, off until you switch it on) is how the menu can appear over other apps. What it can see is listed in the <a href="https://github.com/Nokoding/visor-launcher/blob/main/README.md#what-the-accessibility-service-can-see">README</a>. You can turn it off any time.</p></details>
+<details><summary>Which devices work?</summary><p>It was tried on one box: an onn. Full HD Streaming Device (Google TV, Android 14, 1.4 GB RAM) with a DualSense controller. Everything else is unknown. Android 9 or newer is the target (minSdk 28), but only newer versions were used.</p></details>
+<details><summary>Do I need a controller?</summary><p>No. The remote works for browsing. The controller-only parts are the PS style menu, stick volume, touchpad volume, the gamepad and gyro tests and the combos. A DualSense and an Xbox style controller are the ones it was built around.</p></details>
+<details><summary>Does it work with Google TV and Android TV?</summary><p>It is built for both. On Google TV the stock launcher still answers the Home button unless you turn it off (see below), so on Google TV Visor is more of an app you open than a replacement home screen until you do the optional last step.</p></details>
+<details><summary>Can I go back to the stock launcher?</summary><p>Yes. Uninstall Visor (<code>adb uninstall com.nokoding.deck</code>). If you turned the stock launcher off, turn it back on first: <code>adb shell pm enable com.google.android.apps.tv.launcherx</code> and give it the home role again. The guides (<a href="install-tv-computer.html">laptop</a>, <a href="install-tv-phone.html">phone</a>) have the exact commands.</p></details>
+<details><summary>How do I update?</summary><p>Visor can update itself, see <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/updates.md">updates.md</a>. Or download the new APK from the Releases page, check its SHA-256, and run <code>adb install -r</code> on it. Your settings stay. It only works over a build signed with the same key.</p></details>
+<details><summary>Why is adb needed?</summary><p>Android does not let an ordinary app switch on its own accessibility service, read the usage history of other apps, or change the display. Those things need a one-time command that only adb (or a computer or phone with developer access) can give. You do them once. Visor works without them, with fewer features.</p></details>
+<details><summary>Why does Home still open the Google TV home screen?</summary><p>Google TV's own launcher answers the Home button as long as it is enabled. To change that you can turn it off with one adb command. That step is optional and the last one in the guides, because if nothing else answers Home you can end up without a home screen until you undo it. The undo is in the guides.</p></details>
+<details><summary>What happens if a remap locks me out?</summary><p>Hold the Back button for 6 seconds, anywhere. It clears the D-pad, OK and Back remaps. Or, from adb: <code>adb shell am start -n com.nokoding.deck/.HomeActivity --es deck_cmd reset_remap</code>. Or Setup → REMAP → RESET ALL REMAPS. Some buttons (Power, the PS button, game buttons) cannot be remapped at all, and Home needs extra warnings and has its own five-press escape.</p></details>
+<details><summary>Does it work on Fire TV or Nvidia Shield?</summary><p>Unknown. Nobody has tried. It might, it might not. Please tell us if you do.</p></details>
+<details><summary>How do wallpapers, themes and packs get on the TV?</summary><p>Send them from Visor Link, or push them with adb from a computer or a phone. See <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/wallpapers.md">wallpapers.md</a>, <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/themes.md">themes.md</a>, <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/sound-packs.md">sound-packs.md</a> and <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/icon-packs.md">icon-packs.md</a>.</p></details>
+<details><summary>How much battery, RAM or CPU does it use?</summary><p>Not measured properly. The target box has 1.4 GB of RAM, so the code keeps one decoded wallpaper at a time and frees things when you leave. Video wallpapers are experimental and may not suit a box that small. If you measure it, please share the numbers.</p></details>
+<details><summary>How do I report a bug?</summary><p>Open an issue with the bug report form on GitHub. Say which TV or box, which controller, which Android version, and what you pressed.</p></details>
+<details><summary>What is the licence?</summary><p>The code is GPL-3.0. The docs and images are CC BY 4.0. Fonts and third party parts keep their own licences. See <a href="https://github.com/Nokoding/visor-launcher/blob/main/NOTICE">NOTICE</a>.</p></details>
+<details><summary>Is it related to Steam Deck?</summary><p>No. Visor is not related to the Steam Deck, the Valve handheld, or to any hardware or software that is also called Visor (for example a low vision magnifier app and an AR headset company use the same word). The word "Launcher" in the name is what sets this project apart. It is also not affiliated with or endorsed by Google, Sony, Microsoft or Valve.</p></details>
+<details><summary>Why is the package called com.nokoding.deck?</summary><p>The project was called Deck before it was called Visor. The package name stays so that older installs update in place.</p></details>
+<details><summary>Can I make my own theme, sound pack or icon pack?</summary><p>Yes. <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/themes.md">themes.md</a> explains the theme editor and the theme file. <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/sound-packs.md">sound-packs.md</a>, <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/icon-packs.md">icon-packs.md</a> and <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/wallpapers.md">wallpapers.md</a> explain the packs.</p></details>
+<details><summary>Has it been tested?</summary><p>On a computer, and on one onn. Full HD Streaming Device with a DualSense, an iPad Air and one Android phone. <a href="https://github.com/Nokoding/visor-launcher/blob/main/KNOWN-ISSUES.md">KNOWN-ISSUES.md</a> lists what was not.</p></details>
+</div></section>
+  <section id="safety"><h2>Safety and honesty</h2>
+<div class="safety-cols">
+    <div>
+      <h3>What it connects to</h3>
+      <ul>
+        <li>GitHub, to look for updates.</li>
+        <li>Your TV and phone, to each other, on your own Wi-Fi.</li>
+        <li>Spotify, only if you set it up with your own Client ID.</li>
+        <li>The sites you open in the Visor Link browser, and the links you play.</li>
+        <li>Casting and Voice Monkey (Alexa), only if you turn them on.</li>
+      </ul>
+      <p>No account. No analytics.</p>
+    </div>
+    <div>
+      <h3>Good to know</h3>
+      <ul>
+        <li>Much of what passes between phone and TV is plain HTTP, not encrypted. Use it on a network you trust.</li>
+        <li>The overlay service is off until you switch it on. It sees key presses and controller movement so the menu can open.</li>
+        <li>Voice reply uses the microphone only while you record a reply.</li>
+        <li>Uninstalling removes Visor. The guides show how to undo every adb change.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>What was tried</h3>
+      <p>One onn. Full HD Streaming Device, and earlier builds of the apps on one Android phone and one iPad Air. Visor 2.67 and Visor Link 1.17 are new. Other TVs, phones and tablets are unknown, and some features have only been tested on a computer.</p>
+      <p><a href="https://github.com/Nokoding/visor-launcher/blob/main/KNOWN-ISSUES.md">Known issues</a> lists what is not verified.</p>
+    </div>
+  </div>
+
+  </section>
+  <p>Still stuck? <a href="https://github.com/Nokoding/visor-launcher/issues">Open an issue on GitHub</a>.</p>
+</div>
+</main>
+<footer>
+  <p class="wrap"><a href="./">Overview</a> <a href="install.html">Install</a> <a href="help.html">Help</a> <a href="https://github.com/Nokoding/visor-launcher">GitHub</a> <a href="https://github.com/Nokoding/visor-launcher/releases">Releases</a> <a href="https://github.com/Nokoding/visor-launcher/blob/main/NOTICE">Notice</a></p>
+  <p class="wrap">Code under GPL-3.0. Docs and images CC BY 4.0. Fonts under the SIL Open Font License.</p>
+  <p class="wrap">Visor is not affiliated with or endorsed by Apple, Google, Microsoft, Sony, Spotify, Twitch or Valve. Product names belong to their owners and are used as plain text only. Visor is not related to the Steam Deck.</p>
+</footer>
+<script src="guide.js" defer></script>
+</body>
+</html>

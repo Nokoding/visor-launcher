@@ -1,0 +1,85 @@
+<!doctype html>
+<!-- written by deck/tools/make-site-pages.py, change the guides in docs/ instead -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visor Link on Android: Visor</title>
+<meta name="description" content="Install the APK, then pair it with the TV. A few minutes.">
+<meta name="theme-color" content="#07040D">
+<meta property="og:title" content="Visor Link on Android: Visor">
+<meta property="og:description" content="Install the APK, then pair it with the TV. A few minutes.">
+<meta property="og:url" content="https://nokoding.github.io/visor-launcher/install-android.html">
+<meta property="og:image" content="https://nokoding.github.io/visor-launcher/img/og.png">
+<link rel="icon" type="image/svg+xml" href="img/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="stylesheet" href="site.css?v=4">
+</head>
+<body class="doc">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="brand" href="./" aria-label="Visor, overview"><img src="img/favicon.svg" width="34" height="34" alt=""><span>VISOR</span></a>
+  <nav aria-label="Pages">
+    <a href="./">Overview</a>
+    <a href="install.html" aria-current="page">Install</a>
+    <a href="help.html">Help</a>
+    <a class="gh" href="https://github.com/Nokoding/visor-launcher">GitHub</a>
+  </nav>
+</header>
+<main id="main">
+<div class="wrap docs">
+  <aside><nav aria-label="Guides"><p class="sidehead">Guides</p><ul><li><a href="install-tv-computer.html">TV, with a computer</a></li><li><a href="install-tv-phone.html">TV, with only a phone</a></li><li><a href="install-android.html" aria-current="page">Visor Link on Android</a></li><li><a href="install-iphone.html">Visor Link on iPhone and iPad</a></li></ul></nav></aside>
+  <article>
+    <p class="crumb"><a href="install.html">Install</a></p>
+    <h1>Visor Link on Android</h1>
+    <p class="lead">Install the APK, then pair it with the TV. A few minutes.</p>
+    <p class="cta"><a class="btn primary dl" data-file="apk" href="https://github.com/Nokoding/visor-launcher/releases/download/v2.67/visor-link-v1.17.apk">Download the APK</a></p>
+    <details class="toc" open><summary>On this page</summary><ol><li><a href="#you-need">You need</a></li><li><a href="#install">Install</a></li><li><a href="#pair-with-the-tv">Pair with the TV</a></li><li><a href="#spotify-if-you-want-it">Spotify, if you want it</a></li></ol></details>
+<section class="step" id="you-need"><h2>You need</h2>
+<ul>
+<li>Visor 2.67 or newer on the TV.</li>
+<li>Android 9 or newer.</li>
+<li>The phone and the TV on the same network.</li>
+</ul>
+</section>
+<section class="step" id="install"><h2><span class="num" aria-hidden="true">1</span>Install</h2>
+<ol>
+<li>On your phone, open the <a href="https://github.com/Nokoding/visor-launcher/releases">releases page</a> and download <code>visor-link-v1.17.apk</code>.</li>
+<li>Check it if you like: its SHA-256 is in the release notes.</li>
+<li>Open the file. Android asks you to allow installs from your browser or file app.</li>
+<li>For notifications, allow notification access when the app asks, then pick the apps.</li>
+</ol>
+<p>The app can look for newer versions and install them.</p>
+</section>
+<section class="step" id="pair-with-the-tv"><h2><span class="num" aria-hidden="true">2</span>Pair with the TV</h2>
+<ol>
+<li>On the TV: Setup → SYSTEM → PHONE LINK, and turn PHONE LINK on. Give Visor notification access if you have not (see <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/notifications.md">notifications.md</a>), then open PAIRED DEVICES → PAIR NEW DEVICE.</li>
+<li>The TV shows a QR code and a six digit code.</li>
+<li>In Visor Link tap Pair (on Android, PAIR WITH YOUR TV), choose the TV and type the code. Or point the phone's camera at the QR code.</li>
+</ol>
+<p>The phone stays paired. To remove it, forget it on the TV under PAIRED DEVICES, or unpair in the app.</p>
+<p>Some things ask once on the TV before a phone may do them (control the TV, run commands, sign in to Spotify). Only the remote or a gamepad can say yes.</p>
+</section>
+<section class="step" id="spotify-if-you-want-it"><h2>Spotify, if you want it</h2>
+<p>Visor Link has no Spotify Client ID built in, so you make your own app once. You need Spotify Premium.</p>
+<ol>
+<li>Open the <a href="https://developer.spotify.com/dashboard">Spotify developer dashboard</a> and tap Create app.</li>
+<li>Add the redirect URI <code>visorlink-spotify://callback</code>, pick Web API and save.</li>
+<li>Copy the Client ID. The client secret is not needed, never paste it anywhere.</li>
+<li>In Visor Link open SPOTIFY, paste it and sign in.</li>
+</ol>
+<p>More: <a href="https://github.com/Nokoding/visor-launcher/blob/main/docs/spotify.md">spotify.md</a>.</p>
+</section>
+
+    <p class="pager"><a href="install.html">All guides</a><a class="next" href="help.html">Something not working? Help</a></p>
+  </article>
+</div>
+</main>
+<footer>
+  <p class="wrap"><a href="./">Overview</a> <a href="install.html">Install</a> <a href="help.html">Help</a> <a href="https://github.com/Nokoding/visor-launcher">GitHub</a> <a href="https://github.com/Nokoding/visor-launcher/releases">Releases</a> <a href="https://github.com/Nokoding/visor-launcher/blob/main/NOTICE">Notice</a></p>
+  <p class="wrap">Code under GPL-3.0. Docs and images CC BY 4.0. Fonts under the SIL Open Font License.</p>
+  <p class="wrap">Visor is not affiliated with or endorsed by Apple, Google, Microsoft, Sony, Spotify, Twitch or Valve. Product names belong to their owners and are used as plain text only. Visor is not related to the Steam Deck.</p>
+</footer>
+<script src="guide.js" defer></script>
+</body>
+</html>

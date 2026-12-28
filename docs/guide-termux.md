@@ -10,8 +10,8 @@ Read [KNOWN-ISSUES.md](../KNOWN-ISSUES.md) first. Nothing here can brick the TV,
 
 You need an Android TV or Google TV box with Android 11 or newer for the phone route (Wireless debugging with pairing is an Android 11 feature), on the same Wi-Fi as the phone.
 
-1. On the TV open Settings, System, About. Select the build entry ("Android TV OS build" or "Build") and press OK seven times. It says you are a developer.
-2. Settings, System, Developer options. Turn on USB debugging and Wireless debugging.
+1. On the TV open Settings → System → About. Select the build entry ("Android TV OS build" or "Build") and press OK seven times. It says you are a developer.
+2. Settings → System → Developer options. Turn on USB debugging and Wireless debugging.
 3. Open Wireless debugging. Keep this screen handy: it shows the TV's IP address and port.
 
 ## 2. Install Termux and adb on the phone
@@ -130,7 +130,7 @@ If Home then opens a setup screen: `adb -s TVIP:PORT shell pm enable com.google.
 
 - **Update:** download the new APK as in step 4, check its SHA-256, then `adb -s TVIP:PORT install -r visor.apk`. Your settings stay. It only works over a build signed with the same key.
 - **Uninstall:** `adb -s TVIP:PORT uninstall com.nokoding.deck` (this clears its settings).
-- **A remap locked you out:** hold the Back button for 6 seconds. Or from the phone: `adb -s TVIP:PORT shell am start -n com.nokoding.deck/.HomeActivity --es deck_cmd reset_remap`. Or Setup, REMAP, RESET ALL REMAPS.
+- **A remap locked you out:** hold the Back button for 6 seconds. Or from the phone: `adb -s TVIP:PORT shell am start -n com.nokoding.deck/.HomeActivity --es deck_cmd reset_remap`. Or Setup → REMAP → RESET ALL REMAPS.
 - **The picture looks wrong:** the two `wm ... reset` commands above, or `adb -s TVIP:PORT shell am start -n com.nokoding.deck/.HomeActivity --es deck_cmd restore_display`.
 - **Visor keeps stopping:** it shows a safe screen with Try again, Restart and Reset. Pick Reset if it keeps happening.
 

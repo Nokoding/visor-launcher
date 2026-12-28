@@ -240,3 +240,58 @@ footer a{display:inline-block;padding:6px 14px 6px 0}
   html{scroll-behavior:auto}
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
+
+/* Overview, Install and Help */
+.top nav a[aria-current]{color:var(--text);box-shadow:0 2px 0 var(--a)}
+.finish{text-align:center}
+.finish .cta{justify-content:center}
+.doc h1{font:700 clamp(28px,5vw,44px)/1.15 var(--head);margin:0 0 12px}
+.doc h2{font:700 clamp(20px,3vw,26px)/1.25 var(--head);margin:0 0 12px}
+.doc .lead{max-width:40em}
+.pick,.help{padding-block:40px 80px;max-width:960px}
+.pick h2{margin-top:44px}
+.cards{display:grid;gap:14px}
+.card{display:grid;gap:4px;padding:20px;background:var(--panel);border:1px solid var(--line);color:var(--dim);text-decoration:none}
+.card strong{font:700 20px var(--head);color:var(--text)}
+.card em{font:400 15px var(--mono);color:#ff5aae;margin-top:8px}
+.card em::after{content:" →"}
+.card:hover{border-color:var(--a);color:var(--text)}
+.files,.docs aside ul,.jump{list-style:none;padding:0;margin:0}
+.files li{padding:10px 0;border-top:1px solid var(--line)}
+.files span{color:var(--dim);font:400 14px var(--mono);margin-left:6px}
+.docs{display:grid;grid-template-columns:minmax(0,1fr);gap:26px;padding-block:28px 80px}
+.docs article{min-width:0;max-width:760px}
+.docs aside{display:none}
+.sidehead,.crumb{font:400 14px var(--mono);color:var(--dim);margin:0 0 8px}
+.toc{margin:24px 0}
+.toc ol{margin:0 0 14px;padding-left:22px;color:var(--dim)}
+.toc li{padding:5px 0}
+.step{margin-top:44px;padding-top:24px;border-top:1px solid var(--line)}
+.step h2{display:flex;gap:14px;align-items:center}
+.num{flex:none;width:40px;height:40px;display:grid;place-items:center;border:2px solid var(--a);color:var(--a);font-size:19px}
+.step li{margin:8px 0}
+.step ol,.step ul{padding-left:24px}
+.cmd{position:relative;margin:12px 0}
+.step li,.step p,.docs summary{overflow-wrap:anywhere}
+pre{margin:12px 0;padding:14px;background:#0c0717;border:1px solid var(--line);overflow-x:auto}
+.cmd pre{margin:0;padding-bottom:58px}
+pre code{background:none;padding:0;font-size:15px;line-height:1.6;white-space:pre;overflow-wrap:normal}
+.cmd .copy{position:absolute;right:8px;bottom:8px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+.pager{display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px;margin-top:50px;padding-top:20px;border-top:1px solid var(--line)}
+.pager a{padding:10px 0}
+.pager .next::after{content:" →"}
+.jump{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 0}
+.jump a{display:block;padding:10px 16px;border:1px solid var(--line);background:var(--panel);text-decoration:none;color:var(--text)}
+.help section{margin-top:48px}
+@media (min-width:700px){.cards{grid-template-columns:1fr 1fr}}
+@media (min-width:900px){
+  .docs{grid-template-columns:240px minmax(0,1fr);gap:56px;padding-top:44px}
+  .docs aside{display:block}
+  .docs aside nav{position:sticky;top:84px}
+  .docs aside a{display:block;padding:9px 12px;color:var(--dim);text-decoration:none;border-left:2px solid var(--line)}
+  .docs aside a:hover{color:var(--text)}
+  .docs aside a[aria-current]{color:var(--text);border-color:var(--a)}
+}

@@ -10,9 +10,9 @@ Read [KNOWN-ISSUES.md](../KNOWN-ISSUES.md) first. Nothing here can brick the TV,
 
 You need an Android TV or Google TV box with Android 9 or newer, on the same Wi-Fi as the computer.
 
-1. On the TV open Settings, System, About. Select the build entry ("Android TV OS build" or "Build") and press OK seven times. It says you are a developer.
-2. Settings, System, Developer options. Turn on USB debugging. Turn on Wireless debugging (on Android 11 and newer; on Android 9 and 10 there is a "ADB over network" switch instead).
-3. Write down the TV's IP address (Settings, Network). It looks like 192.168.1.50.
+1. On the TV open Settings → System → About. Select the build entry ("Android TV OS build" or "Build") and press OK seven times. It says you are a developer.
+2. Settings → System → Developer options. Turn on USB debugging. Turn on Wireless debugging (on Android 11 and newer; on Android 9 and 10 there is a "ADB over network" switch instead).
+3. Write down the TV's IP address (Settings → Network). It looks like 192.168.1.50.
 
 ## 2. Install adb on the computer
 
@@ -138,7 +138,7 @@ If Home then opens a setup screen: `adb shell pm enable com.google.android.tungs
 
 - **Update:** download the new APK, check its SHA-256 as above, then `adb install -r visor-launcher-NEW.apk`. Your settings stay. It only works over a build signed with the same key.
 - **Uninstall:** `adb uninstall com.nokoding.deck` (this clears its settings).
-- **A remap locked you out:** hold the Back button for 6 seconds. Or from the computer: `adb shell am start -n com.nokoding.deck/.HomeActivity --es deck_cmd reset_remap`. Or Setup, REMAP, RESET ALL REMAPS.
+- **A remap locked you out:** hold the Back button for 6 seconds. Or from the computer: `adb shell am start -n com.nokoding.deck/.HomeActivity --es deck_cmd reset_remap`. Or Setup → REMAP → RESET ALL REMAPS.
 - **The picture looks wrong:** the two `wm ... reset` commands above, or `adb shell am start -n com.nokoding.deck/.HomeActivity --es deck_cmd restore_display`.
 - **Visor keeps stopping:** it shows a safe screen with Try again, Restart and Reset. Pick Reset if it keeps happening.
 
