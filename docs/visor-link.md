@@ -35,12 +35,43 @@ The app can look for newer versions and install them.
 
 ## Install on iPhone and iPad
 
-The app is not in the App Store. The file `visor-link-v1.17.ipa` on the [releases page](https://github.com/Nokoding/visor-launcher/releases) is not signed. A sideloading tool signs it with your Apple ID and installs it:
+The app is not in the App Store. The file `visor-link-v1.17.ipa` on the [releases page](https://github.com/Nokoding/visor-launcher/releases) is not signed. A sideloading tool signs it with your Apple ID and installs it. Pick one way.
 
-- **[iloader](https://iloader.app)** on a computer: connect the device, sign in, and import the .ipa.
-- **[SideStore](https://sidestore.io)** or **[AltStore](https://altstore.io)** on the device: open the .ipa there, or add this source so updates show in the store: `https://raw.githubusercontent.com/Nokoding/visor-launcher/main/link-ios/apps.json`
+### With no computer: SideInstaller
 
-**The 7 day limit.** With a free Apple ID, Apple lets a sideloaded app run for 7 days. After that it does not open until you refresh it in SideStore or AltStore, or install it again with iloader. Your settings stay. A free Apple ID also allows three such apps on a device at a time and ten new App IDs in seven days. A paid developer account gives a year.
+This needs iOS or iPadOS 27 or newer. SideInstaller is a free app by FrizzleM that does it all on the iPhone or iPad.
+
+1. **Get SideInstaller.** Follow its own guide on the device: **[How to install SideInstaller](https://sideinstaller.net/install.html)**. Use the a-Shell way at the top. Skip the "Legacy" certificates further down: they belong to other companies and can stop working any day.
+2. Open SideInstaller, sign in with your Apple ID and choose **Custom .ipa**.
+3. Paste this link, or pick the file if you downloaded it:
+
+```
+https://github.com/Nokoding/visor-launcher/releases/download/v2.67/visor-link-v1.17.ipa
+```
+
+4. Install it, then open Visor Link and pair it with the TV.
+
+Only get SideInstaller from [sideinstaller.net](https://sideinstaller.net) or [its GitHub page](https://github.com/FrizzleM/SideInstaller). Its maker warns that sideinstaller.com is a fake. Stuck? See [its help page](https://sideinstaller.net/help.html).
+
+On iOS 26 it works too, but you need a pairing file made once on a computer. [Its guide](https://github.com/FrizzleM/SideInstaller#requirements) explains how.
+
+### With a computer: iloader
+
+Get **[iloader](https://iloader.app)**, connect the device, sign in, and import the .ipa.
+
+### With SideStore or AltStore
+
+If you already have **[SideStore](https://sidestore.io)** or **[AltStore](https://altstore.io)**, open the .ipa there, or add this source so updates show in the store:
+
+```
+https://raw.githubusercontent.com/Nokoding/visor-launcher/main/link-ios/apps.json
+```
+
+SideInstaller can put SideStore on your device too.
+
+### Good to know
+
+**The 7 day limit.** With a free Apple ID, Apple lets a sideloaded app run for 7 days. After that it does not open until you refresh it in SideStore or AltStore, or install it again with SideInstaller or iloader. Your settings stay. A free Apple ID also allows three such apps on a device at a time and ten new App IDs in seven days. A paid developer account gives a year.
 
 The app has one extension, Play on TV for the share sheet. If the tool asks, keep it.
 

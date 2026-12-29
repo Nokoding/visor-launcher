@@ -126,6 +126,7 @@ guide('install-android.html', 'Visor Link on Android', 'Install the APK, then pa
       [('You need', need('Android 9 or newer.')), ('1. Install', link['Install on Android']), ('2. Pair with the TV', link['Pair']), ('Spotify, if you want it', link['Spotify'])])
 inst = link['Install on iPhone and iPad']
 a, b = inst.split('**The 7 day limit.**')
+a = a.replace('### Good to know', '')
 guide('install-iphone.html', 'Visor Link on iPhone and iPad', 'It is not in the App Store. A sideloading tool signs it with your Apple ID.', btn('ipa', f'visor-link-v{L}.ipa', 'Download the IPA'),
       [('You need', need('iOS or iPadOS 26 or newer, and an Apple ID.')), ('1. Install', a.strip()), ('The 7 day limit', b.strip()), ('2. Pair with the TV', link['Pair']), ('Spotify, if you want it', link['Spotify'])])
 
@@ -142,7 +143,7 @@ pick = f'''<div class="wrap pick">
   <p class="sub">Optional. Needs Visor on the TV.</p>
   <div class="cards">
     <a class="card" href="install-android.html"><strong>Android</strong><span>Android 9 or newer</span><em>Open the guide</em></a>
-    <a class="card" href="install-iphone.html"><strong>iPhone and iPad</strong><span>iOS or iPadOS 26 or newer, sideloaded</span><em>Open the guide</em></a>
+    <a class="card" href="install-iphone.html"><strong>iPhone and iPad</strong><span>With or without a computer. iOS or iPadOS 26 or newer</span><em>Open the guide</em></a>
   </div>
 </div>'''
 open(os.path.join(ROOT, 'site/install.html'), 'w', encoding='utf-8').write(shell('install.html', 'Install', 'Pick your device: Visor for the TV, Visor Link for Android, iPhone and iPad.', pick, 'install'))

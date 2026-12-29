@@ -26,12 +26,13 @@ One iPad Air with one onn. Full HD Streaming Device. The browser, the share shee
 
 The app is not in the App Store. The file `visor-link-v1.17.ipa` on the [Releases page](https://github.com/Nokoding/visor-launcher/releases) is not signed. A sideloading tool signs it with your Apple ID and installs it:
 
+- **[SideInstaller](https://sideinstaller.net/install.html)** on the device, with no computer (iOS or iPadOS 27 or newer): follow its guide, then choose Custom .ipa and paste the link of the .ipa. More in [visor-link.md](../docs/visor-link.md).
 - **[iloader](https://iloader.app)** on a computer: connect the device, sign in, and import the .ipa.
 - **[SideStore](https://sidestore.io)** or **[AltStore](https://altstore.io)** on the device: open the .ipa there, or add this source and get updates in the store itself:
 
   `https://raw.githubusercontent.com/Nokoding/visor-launcher/main/link-ios/apps.json`
 
-**The 7 day limit.** With a free Apple ID, Apple lets a sideloaded app run for 7 days. After that it does not open until you refresh it in SideStore or AltStore, or install it again with iloader. Your settings stay. A free Apple ID also allows three such apps on a device at a time and ten new App IDs in seven days. A paid developer account gives a year.
+**The 7 day limit.** With a free Apple ID, Apple lets a sideloaded app run for 7 days. After that it does not open until you refresh it in SideStore or AltStore, or install it again with SideInstaller or iloader. Your settings stay. A free Apple ID also allows three such apps on a device at a time and ten new App IDs in seven days. A paid developer account gives a year.
 
 **App extensions.** The app comes with one, Play on TV for the share sheet. If the tool asks, keep it. It can take one more App ID. How well it works depends on the tool: the extension has to share a folder and the Keychain with the app, and the tool grants that. If a shared video says "Pick Visor Link Instead", tap Visor Link in the share sheet.
 

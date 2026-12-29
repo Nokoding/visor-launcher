@@ -24,6 +24,10 @@ No. The remote works for browsing. The controller-only parts are the PS style me
 
 It is built for both. On Google TV the stock launcher still answers the Home button unless you turn it off (see below), so on Google TV Visor is more of an app you open than a replacement home screen until you do the optional last step.
 
+## Can I put Visor Link on my iPhone without a computer?
+
+Yes, on iOS or iPadOS 27 or newer, with SideInstaller. Follow [its install guide](https://sideinstaller.net/install.html), then [install Visor Link with it](https://nokoding.github.io/visor-launcher/install-iphone.html#install).
+
 ## Can I go back to the stock launcher?
 
 Yes. Uninstall Visor (`adb uninstall com.nokoding.deck`). If you turned the stock launcher off, turn it back on first: `adb shell pm enable com.google.android.apps.tv.launcherx` and give it the home role again. The guides ([laptop](guide-laptop.md), [phone](guide-termux.md)) have the exact commands.
