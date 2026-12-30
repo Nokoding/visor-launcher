@@ -1,0 +1,92 @@
+name: Controller switching test
+description: One controller for a PS5 and the TV, for testers
+title: "Controller switching: "
+labels: [controller]
+body:
+  - type: markdown
+    attributes:
+      value: "Follow https://nokoding.github.io/visor-launcher/controller-switching.html first. This report is public, so leave out names, addresses and account details."
+  - type: input
+    id: device
+    attributes:
+      label: TV or box, and Android version
+      placeholder: "onn. Full HD Streaming Device, Android 14"
+    validations:
+      required: true
+  - type: dropdown
+    id: pad
+    attributes:
+      label: Controller
+      options: [DualSense, DualSense Edge, DualShock 4, Other]
+    validations:
+      required: true
+  - type: dropdown
+    id: updated
+    attributes:
+      label: Is the controller's software up to date (checked on the PS5)?
+      options: ["Yes", "No", "Not sure"]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Visor version (Setup → SYSTEM → VERSION)
+  - type: dropdown
+    id: t1
+    attributes:
+      label: "1. TV to PS5: did the PS5 answer?"
+      options: ["Yes", "No", "Not tried"]
+    validations:
+      required: true
+  - type: dropdown
+    id: t2
+    attributes:
+      label: "2. Could you turn the PS5 off with the controller?"
+      options: ["Yes", "No", "Not tried"]
+    validations:
+      required: true
+  - type: dropdown
+    id: t3
+    attributes:
+      label: "3. PS5 to TV: did it work in Visor again without pairing?"
+      options: ["Yes", "No", "Not tried"]
+    validations:
+      required: true
+  - type: dropdown
+    id: t4
+    attributes:
+      label: "4. PS5 in rest mode: did it wake up?"
+      options: ["Yes", "No", "Not tried"]
+    validations:
+      required: true
+  - type: dropdown
+    id: t5
+    attributes:
+      label: "5. Did Visor's menu open while you held the buttons?"
+      options: ["Yes", "No", "Not tried"]
+    validations:
+      required: true
+  - type: dropdown
+    id: t6
+    attributes:
+      label: "6. Controller off, PS button only: where did it go?"
+      options: ["PS5", "TV", "Nowhere", "Not tried"]
+    validations:
+      required: true
+  - type: dropdown
+    id: t7
+    attributes:
+      label: "7. Did it work three times in a row?"
+      options: ["Yes", "No", "Not tried"]
+    validations:
+      required: true
+  - type: input
+    id: places
+    attributes:
+      label: Which button goes to the PS5, and which to the TV?
+      placeholder: "Triangle is the PS5, circle is the TV"
+  - type: textarea
+    id: notes
+    attributes:
+      label: What went wrong, or anything odd
+      placeholder: "What you held, for how long, what the lights did"

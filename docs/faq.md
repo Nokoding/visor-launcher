@@ -20,6 +20,10 @@ It was tried on one box: an onn. Full HD Streaming Device (Google TV, Android 14
 
 No. The remote works for browsing. The controller-only parts are the PS style menu, stick volume, touchpad volume, the gamepad and gyro tests and the combos. A DualSense and an Xbox style controller are the ones it was built around.
 
+## My controller no longer controls my PS5. What now?
+
+It is still connected to the TV. Hold the PS button and triangle for about 3 seconds to go back to the PS5. If that does nothing, connect the controller to the PS5 with a USB cable and press the PS button. [Set it up for both](https://nokoding.github.io/visor-launcher/controller-switching.html).
+
 ## Does it work with Google TV and Android TV?
 
 It is built for both. On Google TV the stock launcher still answers the Home button unless you turn it off (see below), so on Google TV Visor is more of an app you open than a replacement home screen until you do the optional last step.

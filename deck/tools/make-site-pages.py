@@ -85,7 +85,7 @@ FOOT = re.search(r'<footer>.*?</footer>', read('site/index.html'), re.S).group(0
 FOOT = re.sub(r'\s*<button type="button" id="motion".*?</button>', '', FOOT)
 
 GUIDES = [('install-tv-computer.html', 'TV, with a computer'), ('install-tv-phone.html', 'TV, with only a phone'),
-          ('install-android.html', 'Visor Link on Android'), ('install-iphone.html', 'Visor Link on iPhone and iPad')]
+          ('install-android.html', 'Visor Link on Android'), ('install-iphone.html', 'Visor Link on iPhone and iPad'), ('controller-switching.html', 'One controller, PS5 and TV')]
 
 def guide(file, title, lead, get, secs):
     i = [g[0] for g in GUIDES].index(file)
@@ -130,6 +130,9 @@ a = a.replace('### Good to know', '')
 guide('install-iphone.html', 'Visor Link on iPhone and iPad', 'It is not in the App Store. A sideloading tool signs it with your Apple ID.', btn('ipa', f'visor-link-v{L}.ipa', 'Download the IPA'),
       [('You need', need('iOS or iPadOS 26 or newer, and an Apple ID.')), ('1. Install', a.strip()), ('The 7 day limit', b.strip()), ('2. Pair with the TV', link['Pair']), ('Spotify, if you want it', link['Spotify'])])
 
+_, secs = sections(read('docs/controller-switching.md'))
+guide('controller-switching.html', 'One controller for a PS5 and the TV', 'A DualSense remembers up to four devices. Switch with two buttons, no pairing each time.', '<p><strong>Not tried by us yet.</strong> The steps come from <a href="https://www.playstation.com/en-us/support/hardware/pair-dualsense-controller-bluetooth/">Sony\'s guide</a>. Testers are checking them with Visor right now.</p>', secs)
+
 pick = f'''<div class="wrap pick">
   <h1>Install</h1>
   <p class="lead">Start with the TV. Then add Visor Link on your phone or iPad if you want it.</p>
@@ -144,6 +147,11 @@ pick = f'''<div class="wrap pick">
   <div class="cards">
     <a class="card" href="install-android.html"><strong>Android</strong><span>Android 9 or newer</span><em>Open the guide</em></a>
     <a class="card" href="install-iphone.html"><strong>iPhone and iPad</strong><span>With or without a computer. iOS or iPadOS 26 or newer</span><em>Open the guide</em></a>
+  </div>
+  <h2>3. Your PlayStation controller</h2>
+  <p class="sub">Optional. Use one DualSense on both the PS5 and the TV.</p>
+  <div class="cards">
+    <a class="card" href="controller-switching.html"><strong>PS5 and TV</strong><span>Switch with two buttons. Being tested</span><em>Open the guide</em></a>
   </div>
 </div>'''
 open(os.path.join(ROOT, 'site/install.html'), 'w', encoding='utf-8').write(shell('install.html', 'Install', 'Pick your device: Visor for the TV, Visor Link for Android, iPhone and iPad.', pick, 'install'))
