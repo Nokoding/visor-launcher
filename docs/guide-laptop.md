@@ -51,15 +51,15 @@ Wireless debugging needs a one-time pairing step. The pairing port is not the co
 1. On the TV open Wireless debugging, then "Pair device with pairing code". Leave the pop-up open. It shows an address and port (the pairing address, for example 192.168.1.50:41234) and a six-digit code.
 2. On the computer:
 ```
-adb pair 192.168.1.50:41234
+adb pair TVIP:PAIRPORT
 ```
 Type the six-digit code when it asks. It says "Successfully paired".
 3. Close the pop-up. On the Wireless debugging screen, read the IP address and port shown at the top (for example 192.168.1.50:37425). Connect to that one:
 ```
-adb connect 192.168.1.50:37425
+adb connect TVIP:PORT
 adb devices
 ```
-`adb devices` lists the TV as `device`. Below, this guide writes `TVIP:PORT` for that address.
+`adb devices` lists the TV as `device`. In every command below, TVIP:PORT stands for that address.
 
 If you have an Android 9 or 10 box, plug in USB or use `adb connect TVIP:5555` after turning on "ADB over network".
 
@@ -149,7 +149,7 @@ If Home then opens a setup screen: `adb shell pm enable com.google.android.tungs
 - **`unauthorized`:** the TV is waiting for you to allow the computer. Look at the TV screen for "Allow USB debugging?" and press Allow (tick "Always").
 - **Pairing says the code is wrong or expired:** the code lasts about a minute. Close the pop-up, open "Pair device with pairing code" again and use the new code and the new pairing port.
 - **`connection refused` or it worked yesterday and not today:** the wireless debugging port changes after a reboot or when you turn the setting off. Read the new port on the Wireless debugging screen.
-- **`adb: more than one device/emulator`:** several devices are connected. Add `-s TVIP:PORT` after `adb`, for example `adb -s 192.168.1.50:37425 shell ...`, or `adb disconnect` the ones you do not need.
+- **`adb: more than one device/emulator`:** several devices are connected. Add `-s TVIP:PORT` after `adb`, for example `adb -s TVIP:PORT shell ...`, or `adb disconnect` the ones you do not need.
 - **`INSTALL_FAILED_UPDATE_INCOMPATIBLE` or "signatures do not match":** the installed build was signed with another key. Uninstall it first (`adb uninstall com.nokoding.deck`), then install.
 - **`INSTALL_FAILED_VERSION_DOWNGRADE`:** the installed version is newer. Uninstall first, or install a newer APK.
 - **A command prints `Security exception` or "has not requested permission":** the installed build is too old for that step. Update first.

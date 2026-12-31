@@ -13,7 +13,7 @@
 <meta property="og:image" content="https://nokoding.github.io/visor-launcher/img/og.png">
 <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
-<link rel="stylesheet" href="site.css?v=7">
+<link rel="stylesheet" href="site.css?v=8">
 <script src="theme.js?v=1"></script>
 </head>
 <body class="doc">
@@ -65,16 +65,16 @@ cd visor-launcher-main</code></pre>
 <li>On the TV open Wireless debugging, then "Pair device with pairing code". Leave the pop-up open. It shows the pairing address and port (for example 192.168.1.50:41234) and a six-digit code.</li>
 <li>In Termux:</li>
 </ol>
-<pre><code>adb pair 192.168.1.50:41234</code></pre>
+<pre><code>adb pair TVIP:PAIRPORT</code></pre>
 
 <p>Type the six-digit code when it asks. It says "Successfully paired".</p>
 <ol start="3">
 <li>Close the pop-up. On the Wireless debugging screen read the IP address and port at the top (for example 192.168.1.50:37425). Connect:</li>
 </ol>
-<pre><code>adb connect 192.168.1.50:37425
+<pre><code>adb connect TVIP:PORT
 adb devices</code></pre>
 
-<p><code>adb devices</code> lists the TV as <code>device</code>. Below, this guide writes <code>TVIP:PORT</code> for that address.</p>
+<p><code>adb devices</code> lists the TV as <code>device</code>. In every command below, TVIP:PORT stands for that address.</p>
 </section>
 <section class="step" id="install-the-apk"><h2><span class="num" aria-hidden="true">4</span>Install the APK</h2>
 <ol>
@@ -167,7 +167,7 @@ adb -s TVIP:PORT shell cmd role add-role-holder --user 0 android.app.role.HOME c
   <p class="wrap">Code under GPL-3.0. Docs and images CC BY 4.0. Fonts under the SIL Open Font License.</p>
   <p class="wrap">Visor is not affiliated with or endorsed by Apple, Google, Microsoft, Sony, Spotify, Twitch or Valve. Product names belong to their owners and are used as plain text only. Visor is not related to the Steam Deck.</p>
 </footer>
-<script src="guide.js?v=2" defer></script>
+<script src="guide.js?v=3" defer></script>
 <script src="motion.js?v=1" defer></script>
 </body>
 </html>

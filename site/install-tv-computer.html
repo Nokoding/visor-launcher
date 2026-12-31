@@ -13,7 +13,7 @@
 <meta property="og:image" content="https://nokoding.github.io/visor-launcher/img/og.png">
 <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
-<link rel="stylesheet" href="site.css?v=7">
+<link rel="stylesheet" href="site.css?v=8">
 <script src="theme.js?v=1"></script>
 </head>
 <body class="doc">
@@ -75,16 +75,16 @@ echo &#x27;export PATH=&quot;$PATH:$HOME/platform-tools&quot;&#x27; &gt;&gt; ~/.
 <li>On the TV open Wireless debugging, then "Pair device with pairing code". Leave the pop-up open. It shows an address and port (the pairing address, for example 192.168.1.50:41234) and a six-digit code.</li>
 <li>On the computer:</li>
 </ol>
-<pre><code>adb pair 192.168.1.50:41234</code></pre>
+<pre><code>adb pair TVIP:PAIRPORT</code></pre>
 
 <p>Type the six-digit code when it asks. It says "Successfully paired".</p>
 <ol start="3">
 <li>Close the pop-up. On the Wireless debugging screen, read the IP address and port shown at the top (for example 192.168.1.50:37425). Connect to that one:</li>
 </ol>
-<pre><code>adb connect 192.168.1.50:37425
+<pre><code>adb connect TVIP:PORT
 adb devices</code></pre>
 
-<p><code>adb devices</code> lists the TV as <code>device</code>. Below, this guide writes <code>TVIP:PORT</code> for that address.</p>
+<p><code>adb devices</code> lists the TV as <code>device</code>. In every command below, TVIP:PORT stands for that address.</p>
 <p>If you have an Android 9 or 10 box, plug in USB or use <code>adb connect TVIP:5555</code> after turning on "ADB over network".</p>
 </section>
 <section class="step" id="install-the-apk"><h2><span class="num" aria-hidden="true">4</span>Install the APK</h2>
@@ -158,7 +158,7 @@ adb shell cmd role add-role-holder --user 0 android.app.role.HOME com.google.and
 <li><strong><code>unauthorized</code>:</strong> the TV is waiting for you to allow the computer. Look at the TV screen for "Allow USB debugging?" and press Allow (tick "Always").</li>
 <li><strong>Pairing says the code is wrong or expired:</strong> the code lasts about a minute. Close the pop-up, open "Pair device with pairing code" again and use the new code and the new pairing port.</li>
 <li><strong><code>connection refused</code> or it worked yesterday and not today:</strong> the wireless debugging port changes after a reboot or when you turn the setting off. Read the new port on the Wireless debugging screen.</li>
-<li><strong><code>adb: more than one device/emulator</code>:</strong> several devices are connected. Add <code>-s TVIP:PORT</code> after <code>adb</code>, for example <code>adb -s 192.168.1.50:37425 shell ...</code>, or <code>adb disconnect</code> the ones you do not need.</li>
+<li><strong><code>adb: more than one device/emulator</code>:</strong> several devices are connected. Add <code>-s TVIP:PORT</code> after <code>adb</code>, for example <code>adb -s TVIP:PORT shell ...</code>, or <code>adb disconnect</code> the ones you do not need.</li>
 <li><strong><code>INSTALL_FAILED_UPDATE_INCOMPATIBLE</code> or "signatures do not match":</strong> the installed build was signed with another key. Uninstall it first (<code>adb uninstall com.nokoding.deck</code>), then install.</li>
 <li><strong><code>INSTALL_FAILED_VERSION_DOWNGRADE</code>:</strong> the installed version is newer. Uninstall first, or install a newer APK.</li>
 <li><strong>A command prints <code>Security exception</code> or "has not requested permission":</strong> the installed build is too old for that step. Update first.</li>
@@ -174,7 +174,7 @@ adb shell cmd role add-role-holder --user 0 android.app.role.HOME com.google.and
   <p class="wrap">Code under GPL-3.0. Docs and images CC BY 4.0. Fonts under the SIL Open Font License.</p>
   <p class="wrap">Visor is not affiliated with or endorsed by Apple, Google, Microsoft, Sony, Spotify, Twitch or Valve. Product names belong to their owners and are used as plain text only. Visor is not related to the Steam Deck.</p>
 </footer>
-<script src="guide.js?v=2" defer></script>
+<script src="guide.js?v=3" defer></script>
 <script src="motion.js?v=1" defer></script>
 </body>
 </html>

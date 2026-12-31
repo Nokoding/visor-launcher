@@ -362,3 +362,14 @@ details[open]>:not(summary){animation:rise .3s ease-out}
 @media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
 .press .pbtn,.press .ask{vertical-align:middle}
 .finish .sub{margin-inline:auto}
+.tvbox{margin:16px 0;padding:16px;background:var(--panel);border:1px solid var(--a)}
+.tvbox strong{display:block;color:var(--text)}
+.tvbox p{margin:10px 0 0;color:var(--dim)}
+.fields{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}
+.fields label{display:block;flex:1 1 150px;color:var(--dim)}
+.fields input{display:block;box-sizing:border-box;width:100%;min-height:48px;margin-top:4px;padding:8px 12px;font:18px ui-monospace,Menlo,Consolas,monospace;color:var(--text);background:var(--bg0);border:1px solid var(--line);border-radius:0}
+.fields input::placeholder{color:var(--dim);opacity:.55}
+.fields input:focus{outline:2px solid var(--a);outline-offset:1px}
+.fields input[aria-invalid="true"]{border-color:#FFE14D;box-shadow:0 0 0 1px #FFE14D}
+.spot{font-weight:600;color:var(--link)}
+.spot.set{color:var(--text);box-shadow:0 2px 0 var(--a)}

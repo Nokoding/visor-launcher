@@ -41,15 +41,15 @@ Wireless debugging needs a one-time pairing step. The pairing port is not the co
 1. On the TV open Wireless debugging, then "Pair device with pairing code". Leave the pop-up open. It shows the pairing address and port (for example 192.168.1.50:41234) and a six-digit code.
 2. In Termux:
 ```
-adb pair 192.168.1.50:41234
+adb pair TVIP:PAIRPORT
 ```
 Type the six-digit code when it asks. It says "Successfully paired".
 3. Close the pop-up. On the Wireless debugging screen read the IP address and port at the top (for example 192.168.1.50:37425). Connect:
 ```
-adb connect 192.168.1.50:37425
+adb connect TVIP:PORT
 adb devices
 ```
-`adb devices` lists the TV as `device`. Below, this guide writes `TVIP:PORT` for that address.
+`adb devices` lists the TV as `device`. In every command below, TVIP:PORT stands for that address.
 
 ## 4. Install the APK
 

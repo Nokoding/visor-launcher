@@ -13,7 +13,7 @@
 <meta property="og:image" content="https://nokoding.github.io/visor-launcher/img/og.png">
 <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
-<link rel="stylesheet" href="site.css?v=7">
+<link rel="stylesheet" href="site.css?v=8">
 <script src="theme.js?v=1"></script>
 </head>
 <body class="doc">
@@ -36,7 +36,7 @@
 <details><summary><code>unauthorized</code></summary><p>the TV is waiting for you to allow the computer. Look at the TV screen for "Allow USB debugging?" and press Allow (tick "Always").</p></details>
 <details><summary>Pairing says the code is wrong or expired</summary><p>the code lasts about a minute. Close the pop-up, open "Pair device with pairing code" again and use the new code and the new pairing port.</p></details>
 <details><summary><code>connection refused</code> or it worked yesterday and not today</summary><p>the wireless debugging port changes after a reboot or when you turn the setting off. Read the new port on the Wireless debugging screen.</p></details>
-<details><summary><code>adb: more than one device/emulator</code></summary><p>several devices are connected. Add <code>-s TVIP:PORT</code> after <code>adb</code>, for example <code>adb -s 192.168.1.50:37425 shell ...</code>, or <code>adb disconnect</code> the ones you do not need.</p></details>
+<details><summary><code>adb: more than one device/emulator</code></summary><p>several devices are connected. Add <code>-s TVIP:PORT</code> after <code>adb</code>, for example <code>adb -s TVIP:PORT shell ...</code>, or <code>adb disconnect</code> the ones you do not need.</p></details>
 <details><summary><code>INSTALL_FAILED_UPDATE_INCOMPATIBLE</code> or "signatures do not match"</summary><p>the installed build was signed with another key. Uninstall it first (<code>adb uninstall com.nokoding.deck</code>), then install.</p></details>
 <details><summary><code>INSTALL_FAILED_VERSION_DOWNGRADE</code></summary><p>the installed version is newer. Uninstall first, or install a newer APK.</p></details>
 <details><summary>A command prints <code>Security exception</code> or "has not requested permission"</summary><p>the installed build is too old for that step. Update first.</p></details>
@@ -107,7 +107,7 @@
   <p class="wrap">Code under GPL-3.0. Docs and images CC BY 4.0. Fonts under the SIL Open Font License.</p>
   <p class="wrap">Visor is not affiliated with or endorsed by Apple, Google, Microsoft, Sony, Spotify, Twitch or Valve. Product names belong to their owners and are used as plain text only. Visor is not related to the Steam Deck.</p>
 </footer>
-<script src="guide.js?v=2" defer></script>
+<script src="guide.js?v=3" defer></script>
 <script src="motion.js?v=1" defer></script>
 </body>
 </html>
