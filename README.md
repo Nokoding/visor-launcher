@@ -222,7 +222,7 @@ The source is in `deck/` (TV app), `link/` (Android app) and `link-ios/` (iPhone
 
 ## Documents
 
-Guides: [docs/guide-laptop.md](docs/guide-laptop.md), [docs/guide-termux.md](docs/guide-termux.md), [docs/faq.md](docs/faq.md), [docs/adb-commands.md](docs/adb-commands.md), [docs/adb-on-tv.md](docs/adb-on-tv.md), [docs/updates.md](docs/updates.md).
+Guides: [docs/guide-laptop.md](docs/guide-laptop.md), [docs/guide-termux.md](docs/guide-termux.md), [docs/controller-switching.md](docs/controller-switching.md), [docs/faq.md](docs/faq.md), [docs/adb-commands.md](docs/adb-commands.md), [docs/adb-on-tv.md](docs/adb-on-tv.md), [docs/updates.md](docs/updates.md).
 
 Phone and casting: [docs/visor-link.md](docs/visor-link.md), [docs/packs-protocol.md](docs/packs-protocol.md), [docs/notifications.md](docs/notifications.md), [docs/voice-reply.md](docs/voice-reply.md), [docs/iphone-alerts.md](docs/iphone-alerts.md), [docs/mouse-keyboard.md](docs/mouse-keyboard.md), [docs/play-on-tv.md](docs/play-on-tv.md), [docs/remote-mode.md](docs/remote-mode.md), [docs/airplay.md](docs/airplay.md), [docs/miracast.md](docs/miracast.md), [docs/spotify.md](docs/spotify.md), [docs/link-keepalive.md](docs/link-keepalive.md).
 
