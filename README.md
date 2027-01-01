@@ -13,6 +13,16 @@
   <img src="https://img.shields.io/badge/Android-9%2B%20(minSdk%2028)-3b82f6" alt="Android 9 and newer">
 </p>
 
+## Download
+
+| Device | App | File |
+|---|---|---|
+| Android TV, Google TV | Visor Launcher 2.67 | [visor-launcher-v2.67.apk](https://github.com/Nokoding/visor-launcher/releases/download/v2.67/visor-launcher-v2.67.apk) |
+| Android phone | Visor Link 1.17 | [visor-link-v1.17.apk](https://github.com/Nokoding/visor-launcher/releases/download/v2.67/visor-link-v1.17.apk) |
+| iPhone, iPad (iOS 26) | Visor Link 1.17 | [visor-link-v1.17.ipa](https://github.com/Nokoding/visor-launcher/releases/download/v2.67/visor-link-v1.17.ipa) |
+
+How to put them on: [the TV app](#install), [Visor Link](docs/visor-link.md). Older versions are on the [Releases page](https://github.com/Nokoding/visor-launcher/releases).
+
 ![The Visor home wheel](docs/images/tv-home-wheel.webp)
 
 *The pictures on this page are drawings of the screens, not photos of a TV. Real screenshots are welcome, see [docs/screenshots.md](docs/screenshots.md).*
